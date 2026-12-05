@@ -47,7 +47,9 @@ done
 case "$variant" in
   svm) qemu_args+=(--cpu-vendor amd --accel tcg) ;;
   vmx)
-    [ -r /dev/kvm ] && [ -w /dev/kvm ] || hp_die "vmx variant needs read/write access to /dev/kvm (add yourself to group kvm)"
+    if ! { [ -r /dev/kvm ] && [ -w /dev/kvm ]; }; then
+      hp_die "vmx variant needs read/write access to /dev/kvm (add yourself to group kvm)"
+    fi
     qemu_args+=(--cpu-vendor intel --accel kvm) ;;
   smm) qemu_args+=(--smm --smm-ram-file /dev/shm/hp-guestram) ;;
   secureboot)

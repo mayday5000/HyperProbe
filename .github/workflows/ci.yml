@@ -123,8 +123,10 @@ jobs:
       - uses: actions/checkout@v4
       - name: Relative links and anchors (offline)
         run: python3 tools/check_links.py
+      # raspberrypi.com/software returns 403 to lychee's user-agent (official page; curl-checked
+      # in development with a browser UA). The URL stays in the README.
       - name: External links
         uses: lycheeverse/lychee-action@v2
         with:
-          args: --no-progress --max-retries 2 --exclude 'github.com/mayday5000/HyperProbe' --exclude-path tests/host/third_party './**/*.md'
+          args: --no-progress --max-retries 2 --exclude 'github.com/mayday5000/HyperProbe' --exclude 'www.raspberrypi.com/software' --exclude-path tests/host/third_party './**/*.md'
           fail: true
