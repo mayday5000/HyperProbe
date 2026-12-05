@@ -1,0 +1,36 @@
+# SPDX-License-Identifier: MIT
+name: Feature request
+description: Suggest an idea or an improvement.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem / use case
+      description: What are you trying to debug or inspect, and what is missing?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      multiple: true
+      options:
+        - VMM core (VT-x / SVM)
+        - Break-in / debugger
+        - Introspection (Linux / Windows)
+        - Secure Boot / TPM
+        - SMM / CSME / PSP
+        - AMD SMU telemetry
+        - UI
+        - Host tooling / scripts
+        - Documentation
+  - type: textarea
+    id: prior
+    attributes:
+      label: Prior art / references
+      description: Specs, papers or projects (please mention their licence; GPL code can be used for ideas only).

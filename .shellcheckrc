@@ -1,0 +1,4 @@
+# shellcheck configuration (https://www.shellcheck.net/wiki/Directive)
+# Resolve "source" paths relative to the script that sources them.
+source-path=SCRIPTDIR
+external-sources=true

@@ -1,0 +1,21 @@
+## @file
+#  HyperProbePkg - UEFI-launched debugging hypervisor for Linux/Windows early boot
+#  and Secure Boot analysis.
+#  SPDX-License-Identifier: MIT
+#  Author: Damian Andres Ulanowicz
+##
+[Defines]
+  DEC_SPECIFICATION              = 0x00010005
+  PACKAGE_NAME                   = HyperProbePkg
+  PACKAGE_GUID                   = 6B1F3C2A-4E8D-4B7A-9C55-0B5C0F7E1A42
+  PACKAGE_VERSION                = 0.1
+
+[Includes]
+  Include
+
+[LibraryClasses]
+  ##  @libraryclass  C++ layer: VMM core, [break] policy, parsers, stage machine, self test.
+  HyperProbeCxxLib|Include/HyperProbe/Parsers.h
+
+[Guids]
+  gHyperProbePkgTokenSpaceGuid    = { 0x6b1f3c2a, 0x4e8d, 0x4b7a, { 0x9c, 0x55, 0x0b, 0x5c, 0x0f, 0x7e, 0x1a, 0x43 } }

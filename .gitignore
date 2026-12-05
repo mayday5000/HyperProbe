@@ -1,0 +1,43 @@
+# SPDX-License-Identifier: MIT
+# Build outputs (standalone Makefile, EDK2 workspace, run artefacts)
+/_out/
+/_run/
+/_edk2ws/
+Build/
+Conf/
+*.efi
+*.o
+*.d
+*.obj
+*.lib
+*.dll
+*.debug
+*.map
+# Disk / firmware images produced by the tooling
+*.img
+*.iso
+*.fd
+*.vmdk
+*.qcow2
+*.bin
+# Secure Boot lab keys (never commit private keys)
+*.key
+*.esl
+*.auth
+*.p7
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+# Editors / OS
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+# Doxygen output
+/docs/api/

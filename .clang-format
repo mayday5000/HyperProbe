@@ -1,0 +1,44 @@
+# SPDX-License-Identifier: MIT
+# Author: Damian Andres Ulanowicz
+#
+# clang-format style for HyperProbe C and C++ (clang-format >= 15).
+# C follows the EDK2 look (2-space indent, space before call parentheses);
+# C++ uses the same settings so the layers read alike. Include order is
+# significant in EDK2 code (Uefi.h first), so includes are never sorted.
+BasedOnStyle: LLVM
+Language: Cpp
+Standard: Latest
+ColumnLimit: 120
+IndentWidth: 2
+ContinuationIndentWidth: 4
+UseTab: Never
+SpaceBeforeParens: Always
+SortIncludes: Never
+AlignConsecutiveMacros: Consecutive
+AlignConsecutiveDeclarations: None
+AlignTrailingComments: true
+AllowShortFunctionsOnASingleLine: Inline
+AllowShortIfStatementsOnASingleLine: WithoutElse
+AllowShortCaseLabelsOnASingleLine: true
+AllowShortLoopsOnASingleLine: true
+AllowShortEnumsOnASingleLine: true
+BreakBeforeBraces: Custom
+BraceWrapping:
+  AfterFunction: true
+  AfterNamespace: false
+  AfterStruct: false
+  AfterEnum: false
+  AfterUnion: false
+  AfterClass: false
+  AfterControlStatement: Never
+  BeforeElse: false
+PointerAlignment: Right
+DerivePointerAlignment: false
+IndentCaseLabels: true
+NamespaceIndentation: None
+FixNamespaceComments: true
+ReflowComments: false
+SpaceAfterTemplateKeyword: true
+Cpp11BracedListStyle: true
+RequiresClausePosition: OwnLine
+IndentPPDirectives: None

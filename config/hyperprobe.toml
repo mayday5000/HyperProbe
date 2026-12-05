@@ -1,0 +1,167 @@
+# hyperprobe.toml - HyperProbe configuration (TOML subset shared by HyperProbe.efi
+# SPDX-License-Identifier: MIT
+# Author: Damian Andres Ulanowicz
+# and the host tooling in tools/hyperprobe_tools).
+#
+# Search order on the ESP: <dir of HyperProbe.efi>\hyperprobe.toml,
+# \EFI\HyperProbe\hyperprobe.toml, \hyperprobe.toml, or `HyperProbe.efi -c <path>`.
+# Paths: '\path\on\boot\volume' or 'fsN:\path' (N = SimpleFS handle index, same
+# order as the TUI volume list). Use TOML literal strings ('...') for Windows-style
+# paths so backslashes are not escapes; forward slashes are accepted too.
+# If [boot].default is empty/missing or the target is not natively bootable,
+# HyperProbe shows the splash + volume/file picker (.iso / .efi / .toml).
+# Keys the firmware app does not know (machine, qemu_args, bsp, ...) are used by
+# the host tooling only and are ignored by HyperProbe.efi.
+
+[boot]
+default = "x86-iso"            # name of a [target.*] section
+timeout = 5                    # seconds on the splash before booting default
+tui     = false                # true = always show the picker
+
+[vmm]
+backend         = "auto"       # auto | svm | vmx | off (off = launcher/inspector only)
+all_cpus        = true         # virtualise every CPU (phase 2: MP services)
+hide_hypervisor = false        # clear CPUID.1:ECX[31] and 0x4000000x leaves
+vmware_backdoor = false        # answer VMware port 0x5658 queries
+vmware_cpuid    = false        # report "VMwareVMware" in 0x40000000 (conflicts with Hyper-V enlightenments)
+
+[debug]
+hotkey        = "ctrl+alt+f12" # global break-in (UEFI key notify -> PS/2 0x60 snoop after EBS)
+serial_escape = "^]^]"         # same on the serial console
+serial_port   = 0x3F8
+serial_baud   = 115200
+log_level     = "info"         # error | warn | info | debug | trace
+log_sinks     = ["conout", "debugcon", "memring"]   # add "serial" on real HW when ConOut is not already mirrored to COM1 (OVMF mirrors it -> duplicate lines)
+break_on_exit_boot_services = false
+break_on_kernel_entry       = false
+break_on_first_syscall      = false   # LSTAR written + first SYSCALL = kernel fully up
+gdbstub       = "off"          # off | com2 | debugcon (phase 3: gdb remote to the guest)
+selftest      = false          # true: run HpSelfTest after READY, print PASS/FAIL, exit QEMU via isa-debug-exit 0xF4 (CI smoke)
+
+[introspect]
+os           = "auto"          # auto | linux | windows
+profile      = '\EFI\HyperProbe\profiles\linux-6.8.0-49-generic.json'
+symbol_cache = '\EFI\HyperProbe\symbols'   # offline MS-symbol-server-style cache (Windows)
+
+[secureboot]
+audit      = true              # PK/KEK/db/dbx/MOK/SBAT/shim/TPM summary at start
+tcg_log    = true              # parse the TCG2 event log (phase 3)
+watch_vars = false             # trap SetVariable on SB variables (phase 3)
+
+[assist]                       # optional fault analyser / local LLM hook (host side)
+enable    = false
+transport = "serial"           # off | serial | vmcall
+model     = "qwen2.5-coder:7b" # host-only: served by ollama/llama.cpp on the dev box
+endpoint  = "http://127.0.0.1:11434"
+
+[ui]                           # zensmu-style UI (docs/UI.md)
+mode            = "auto"       # auto: only when needed (no/invalid target, SB block, no VT, crash loop, menu key) | always | never
+renderer        = "auto"       # auto (GOP, else ConOut) | gop | text
+serial_mirror   = false        # ANSI mirror of the same UI on COM1 (24-bit/256/16 colour)
+menu_key        = "esc"        # held at startup -> force the UI
+crash_threshold = 3            # unfinished boots (NV counter) before forcing the UI
+theme           = "zensmu"
+
+[break]                        # automatic stop into the UI per privilege ring (DESIGN.md "Configurable break-in")
+ring3  = "off"                 # off | first-user-process | process:"name"
+ring0  = "kernel-entry"        # off | kernel-entry | start_kernel | symbol:"name" | first-exception
+ring_1 = "off"                 # off | vmm-launch | exit:"cpuid,msr,ept-violation"
+ring_2 = "sw-smi"              # off | sw-smi | smi:0xNN | smm-entry (QEMU only)
+ring_3 = "off"                 # off | me-psp-access
+
+[platform]                     # AMD SMU telemetry (ideas from ryzen_smu, see DESIGN.md section 10)
+smu        = "auto"            # auto: enable on known codenames (Strix Point first) when not nested | off
+smu_writes = false             # true only unlocks the UI's dry-run/apply modal for write-type SMU messages
+trap_smn   = false             # phase 3: trace guest SMN/SMU mailbox accesses (CF8/CFC + ECAM trap)
+
+# ---------------------------------------------------------------- x86 native
+[target.x86-iso]               # live/installer ISO booted via EFI_RAM_DISK (virtual CD)
+kind   = "iso"
+arch   = "x86_64"
+path   = '\images\ubuntu-24.04.1-desktop-amd64.iso'
+loader = '\EFI\BOOT\BOOTX64.EFI'           # shim -> grub -> kernel inside the ISO
+
+[target.x86-shim]              # installed distro on another volume: full SB chain
+kind = "efi"
+path = 'fs1:\EFI\ubuntu\shimx64.efi'
+cmdline = ""
+
+[target.x86-kernel]            # Buildroot/Yocto bzImage with EFI stub
+kind    = "kernel"
+arch    = "x86_64"
+kernel  = '\images\buildroot\bzImage'
+initrd  = '\images\buildroot\rootfs.cpio.gz'
+cmdline = "console=ttyS0,115200 earlycon=uart8250,io,0x3f8 nokaslr"
+symbols = '\images\buildroot\vmlinux'      # host: output/build/linux-*/vmlinux
+
+[target.uboot-efi-x86]         # U-Boot as an EFI app (efi-x86_app64_defconfig)
+kind = "efi"
+path = '\images\u-boot\u-boot-app.efi'
+
+[target.windows11]             # Windows Boot Manager (needs TPM/SB for Win11 checks)
+kind = "efi"
+path = 'fs1:\EFI\Microsoft\Boot\bootmgfw.efi'
+
+# --------------------------------------------- non-x86 (host tooling launches)
+[target.qemu-arm64]            # companion QEMU, debugged over gdb-remote
+kind      = "qemu"
+arch      = "aarch64"
+machine   = "virt,gic-version=3,secure=off"
+payload   = "out/arm64/u-boot.bin"
+fit       = "out/arm64/image.fit"
+dtb       = "out/arm64/virt.dtb"
+image     = "out/arm64/core-image-minimal-qemuarm64.wic"
+symbols   = "~/yocto/build/tmp/work/qemuarm64-poky-linux/linux-yocto/6.6/linux-qemuarm64-standard-build/vmlinux"
+transport = "gdb"              # -s -S, QMP for dumpdtb/snapshots
+
+[target.qemu-riscv64]
+kind      = "qemu"
+arch      = "riscv64"
+machine   = "virt"
+payload   = "out/riscv64/u-boot.bin"     # with OpenSBI fw_dynamic
+image     = "out/riscv64/rootfs.ext2"
+symbols   = "~/buildroot/output/build/linux-6.6.32/vmlinux"
+transport = "gdb"
+
+[target.zynq-board]            # Zynq-7000 boards (Arty Z7 / Zybo Z7 / MicroZed) over UART+JTAG (OpenOCD)
+kind      = "remote"
+arch      = "armv7"
+transport = "uart+jtag"
+uart      = "COM5"             # or /dev/ttyUSB1
+uart_baud = 115200
+openocd   = "board/digilent_zybo.cfg"
+bsp       = "petalinux-zybo-z7-2023.2"
+symbols   = "~/petalinux/zybo/images/linux/vmlinux"
+
+[target.ultra96-petalinux-qemu]  # PetaLinux project booted on AMD's QEMU fork (scripts/run-petalinux-qemu.sh)
+kind        = "petalinux"
+arch        = "aarch64"          # Zynq UltraScale+ MPSoC (Cortex-A53) + PMU (MicroBlaze) co-sim
+mode        = "qemu"             # petalinux-boot --qemu
+boot        = "kernel"           # kernel (image.ub / Image) | u-boot (BOOT.BIN path incl. U-Boot)
+project     = "~/petalinux/ultra96v2"      # created from the board BSP: petalinux-create -t project -s <bsp>
+qemu_binary = ""                 # optional: explicit qemu-xilinx (qemu-system-aarch64 from the PetaLinux SDK)
+symbols     = "~/petalinux/ultra96v2/images/linux/vmlinux"
+
+[target.ultra96-board]           # the real Avnet Ultra96 over JTAG (xsdb/hw_server) + UART
+kind      = "petalinux"
+arch      = "aarch64"
+mode      = "board"              # petalinux-boot --jtag via hw_server, console on the USB-UART
+boot      = "u-boot"
+project   = "~/petalinux/ultra96v2"
+hw_server = "localhost:3121"
+uart      = "/dev/ttyUSB1"       # or COM5 on Windows
+uart_baud = 115200
+symbols   = "~/petalinux/ultra96v2/images/linux/vmlinux"
+
+[target.litex-sim]             # linux-on-litex-vexriscv under Verilator
+kind      = "sim"
+arch      = "riscv32"
+transport = "gdb"
+command   = "litex_sim --with-sdram --rom-init=boot.bin --gdb"
+symbols   = "~/linux-on-litex-vexriscv/images/vmlinux"
+
+# ------------------------------------------------------- host tooling only
+[host]
+esp_size_mb = 512
+ovmf_code   = "/usr/share/OVMF/OVMF_CODE_4M.secboot.fd"
+ovmf_vars   = "/usr/share/OVMF/OVMF_VARS_4M.ms.fd"

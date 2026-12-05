@@ -1,0 +1,36 @@
+# SPDX-License-Identifier: MIT
+# Author: Damian Andres Ulanowicz
+#
+# clang-tidy checks for HyperProbe (run by `make tidy` and CI).
+# Freestanding firmware code: checks that assume a hosted C/C++ library,
+# exceptions or RTTI are disabled; everything enabled here is an error.
+Checks: >
+  -*,
+  bugprone-*,
+  -bugprone-easily-swappable-parameters,
+  -bugprone-reserved-identifier,
+  -bugprone-macro-parentheses,
+  -bugprone-narrowing-conversions,
+  -bugprone-implicit-widening-of-multiplication-result,
+  -bugprone-assignment-in-if-condition,
+  -bugprone-switch-missing-default-case,
+  -bugprone-multi-level-implicit-pointer-conversion,
+  clang-analyzer-*,
+  -clang-analyzer-security.insecureAPI.*,
+  -clang-analyzer-optin.performance.Padding,
+  performance-*,
+  -performance-no-int-to-ptr,       # firmware maps physical addresses to pointers by design
+  portability-*,
+  -portability-simd-intrinsics,
+  misc-redundant-expression,
+  misc-misplaced-const,
+  misc-definitions-in-headers,
+  modernize-use-nullptr,
+  modernize-use-override,
+  -performance-enum-size,          # C ABI enums shared with UEFI headers
+  readability-misleading-indentation,
+  readability-duplicate-include,
+  cppcoreguidelines-virtual-class-destructor
+WarningsAsErrors: '*'
+HeaderFilterRegex: 'HyperProbePkg/(Include|Library)/.*'
+FormatStyle: file

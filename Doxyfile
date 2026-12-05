@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: MIT
+# Author: Damian Andres Ulanowicz
+#
+# Optional API documentation: `doxygen Doxyfile` -> docs/api/html (ignored by git).
+PROJECT_NAME           = "HyperProbe"
+PROJECT_BRIEF          = "UEFI-launched thin hypervisor for boot and Secure Boot debugging"
+OUTPUT_DIRECTORY       = docs/api
+INPUT                  = HyperProbePkg/Include HyperProbePkg/Library/HyperProbeCxxLib README.md docs/CODING.md
+FILE_PATTERNS          = *.h *.hpp *.cpp *.md
+RECURSIVE              = YES
+EXCLUDE_PATTERNS       = */third_party/*
+USE_MDFILE_AS_MAINPAGE = README.md
+EXTRACT_ALL            = NO
+EXTRACT_STATIC         = YES
+JAVADOC_AUTOBRIEF      = YES
+OPTIMIZE_OUTPUT_FOR_C  = NO
+MARKDOWN_SUPPORT       = YES
+ENABLE_PREPROCESSING   = YES
+PREDEFINED             = KSTD_FREESTANDING HYPERPROBE_STANDALONE "EFIAPI=" "HP_ASMCALL="
+GENERATE_HTML          = YES
+GENERATE_LATEX         = NO
+HAVE_DOT               = NO
+WARN_IF_UNDOCUMENTED   = NO
+QUIET                  = YES

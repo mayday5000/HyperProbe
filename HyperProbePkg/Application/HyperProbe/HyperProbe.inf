@@ -1,0 +1,75 @@
+## @file
+#  HyperProbe.efi - UEFI shell application (phase 1: launcher, TUI, Secure Boot
+#  audit, host memory viewer; VMM backends stubbed).
+#  SPDX-License-Identifier: MIT
+#  Author: Damian Andres Ulanowicz
+##
+[Defines]
+  INF_VERSION                    = 0x00010005
+  BASE_NAME                      = HyperProbe
+  FILE_GUID                      = 3C8A5E17-92B4-4D61-A0F3-5E7B19C2D864
+  MODULE_TYPE                    = UEFI_APPLICATION
+  VERSION_STRING                 = 0.1
+  ENTRY_POINT                    = UefiMain
+
+[Sources]
+  Core/HyperProbeMain.c
+  Core/Config.c
+  Core/Cpu.c
+  Core/FileUtil.c
+  Core/Guids.c
+  Core/Libc.c
+  Core/Log.c
+  Ui/Tui.c
+  Ui/Theme.c
+  Ui/FontTerminus8x16.c
+  Ui/UiRender.c
+  Ui/UiBackends.c
+  Ui/UiHeader.c
+  Ui/UiScreens.c
+  Boot/BootPolicy.c
+  Boot/BootTarget.c
+  SecureBoot/SbAudit.c
+  Mem/MemView.c
+  Debug/BreakIn.c
+  Debug/DebugConsole.c
+  Introspect/OsDetect.c
+  Introspect/LinuxIntrospect.c
+  Introspect/WinIntrospect.c
+  Introspect/Platform.c
+  Platform/Amd/AmdSmn.c
+  Platform/Amd/AmdSmu.c
+  Vmm/Vmware/VmwareBackdoor.c
+  Arch/X64/CpuAsm.nasm
+  Arch/X64/VmxAsm.nasm
+  Arch/X64/SvmAsm.nasm
+  Arch/X64/ExceptionStubs.nasm
+  Arch/X64/ApTrampoline.nasm
+
+[Packages]
+  MdePkg/MdePkg.dec
+  HyperProbePkg/HyperProbePkg.dec
+
+[LibraryClasses]
+  UefiApplicationEntryPoint
+  UefiBootServicesTableLib
+  UefiLib
+  BaseLib
+  BaseMemoryLib
+  IoLib
+  DevicePathLib
+  HyperProbeCxxLib
+
+[Protocols]
+  gEfiLoadedImageProtocolGuid
+  gEfiSimpleFileSystemProtocolGuid
+  gEfiSimpleTextInputExProtocolGuid
+  gEfiRamDiskProtocolGuid
+  gEfiDevicePathProtocolGuid
+
+[Guids]
+  gEfiFileInfoGuid
+  gEfiFileSystemInfoGuid
+  gEfiGlobalVariableGuid
+  gEfiImageSecurityDatabaseGuid
+  gEfiVirtualCdGuid

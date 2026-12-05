@@ -1,0 +1,57 @@
+## @file
+#  HyperProbeCxxLib - the C++23 layer of HyperProbe (VMM core, debugger policy,
+#  parsers, stage machine, freestanding runtime). C callers use the headers
+#  HyperProbe/Vmm.h, HyperProbe/Parsers.h, HyperProbe/Platform.h.
+#
+#  Built as a separate library so the C++-only flags below never reach the C
+#  sources: EDK2 compiles .cpp with the same CC_FLAGS as .c, and C++-only
+#  options (-fno-rtti, -std=c++23) are errors for C under -Werror.
+#
+#  SPDX-License-Identifier: MIT
+#  Author: Damian Andres Ulanowicz
+##
+[Defines]
+  INF_VERSION                    = 0x00010005
+  BASE_NAME                      = HyperProbeCxxLib
+  FILE_GUID                      = 5D3B8E61-0C47-4A92-9E1F-2B6C7A4D8E35
+  MODULE_TYPE                    = UEFI_APPLICATION
+  VERSION_STRING                 = 0.1
+  LIBRARY_CLASS                  = HyperProbeCxxLib|UEFI_APPLICATION
+
+[Sources]
+  Runtime/HpCxxBridge.hpp
+  Runtime/CxxRuntime.cpp
+  Core/StageMachine.hpp
+  Core/StageMachine.cpp
+  Core/SelfTest.cpp
+  Debug/BreakPolicy.cpp
+  Parsers/PeImage.hpp
+  Parsers/PeImage.cpp
+  Parsers/ParsersCApi.cpp
+  Vmm/ArchGuards.hpp
+  Vmm/Backend.hpp
+  Vmm/ExitDispatch.hpp
+  Vmm/HostCpu.cpp
+  Vmm/SvmBackend.hpp
+  Vmm/SvmBackend.cpp
+  Vmm/SvmDefs.hpp
+  Vmm/VmcsBuilder.hpp
+  Vmm/VmmCore.cpp
+  Vmm/VmxBackend.hpp
+  Vmm/VmxBackend.cpp
+  Vmm/VmxDefs.hpp
+
+[Packages]
+  MdePkg/MdePkg.dec
+  HyperProbePkg/HyperProbePkg.dec
+
+[LibraryClasses]
+  BaseLib
+  IoLib
+
+[BuildOptions]
+  # Freestanding C++: no exceptions/RTTI/thread-safe statics, no CRT atexit,
+  # no hosted headers; no SSE in generated code (guest XMM state is live on VM exit).
+  GCC:*_*_X64_CC_FLAGS = -std=c++23 -fno-exceptions -fno-rtti -fno-threadsafe-statics -fno-use-cxa-atexit -nostdinc++ -DKSTD_FREESTANDING -mgeneral-regs-only -Wno-volatile
+  CLANGPDB:*_*_X64_CC_FLAGS = -std=c++23 -fno-exceptions -fno-rtti -fno-threadsafe-statics -fno-use-cxa-atexit -nostdinc++ -DKSTD_FREESTANDING -mgeneral-regs-only
+  MSFT:*_*_X64_CC_FLAGS = /std:c++latest /GR- /EHs-c- /Zc:threadSafeInit- /DKSTD_FREESTANDING

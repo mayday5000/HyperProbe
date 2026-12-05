@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: MIT
+# Author: Damian Andres Ulanowicz
+#
+# Example: boot Alpine Linux virt (x86_64 ISO) through HyperProbe under QEMU/OVMF.
+#   scripts/fetch-example-os.sh alpine-virt
+#   cp _run/images/alpine-virt-*-x86_64.iso _run/alpine-virt.iso   # name used by [target.alpine]
+#   scripts/run-qemu.sh --config config/examples/alpine-virt.toml --guest _run/alpine-virt.iso
+# The ISO is copied to \images\ on the ESP and booted as a RAM-disk virtual CD (El Torito ->
+# \EFI\BOOT\BOOTX64.EFI = GRUB). Phase 1 chain-loads the target natively; phase 2 runs it as a
+# guest under the hypervisor. Keys/sections not listed here keep their built-in defaults.
+
+[boot]
+default = "alpine"
+timeout = 3
+
+[debug]
+log_level = "info"
+log_sinks = ["conout", "debugcon", "memring"]
+
+[ui]
+mode = "auto"
+
+[target.alpine]
+kind   = "iso"
+arch   = "x86_64"
+path   = '\images\alpine-virt.iso'
+loader = '\EFI\BOOT\BOOTX64.EFI'

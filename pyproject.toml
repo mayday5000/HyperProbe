@@ -1,0 +1,48 @@
+# SPDX-License-Identifier: MIT
+# Author: Damian Andres Ulanowicz
+#
+# Python host tooling for HyperProbe (tools/). Stdlib-only at runtime; this file
+# configures the dev tools (ruff, pytest) and allows `pip install -e .`.
+
+[project]
+name = "hyperprobe-tools"
+version = "0.1.0.dev0"
+description = "Host tooling for HyperProbe: ESP/ISO images, Secure Boot lab keys, QEMU/OVMF runner, SMRAM analysis"
+readme = "README.md"
+license = { text = "MIT" }
+authors = [{ name = "Damian Andres Ulanowicz" }]
+requires-python = ">=3.8"
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["pytest>=7", "ruff>=0.5"]
+full = ["cryptography", "pycdlib", "pefile", "virt-firmware"]
+
+[project.scripts]
+hyperprobe = "hyperprobe_tools.cli:main"
+
+[tool.setuptools]
+package-dir = { "" = "tools" }
+packages = ["hyperprobe_tools"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py38"
+src = ["tools", "tests/python"]
+extend-exclude = ["tests/host/third_party"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM"]
+ignore = [
+  "E701", "E702",   # compact one-line statements are used in table-like code
+  "UP031", "UP032", # printf-style formatting kept for consistency with firmware log formats
+  "UP006", "UP045", "UP035", # typing.List/Optional kept: the tools support Python 3.8
+  "SIM108",
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/python/*" = ["B011"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests/python"]
+pythonpath = ["tools"]

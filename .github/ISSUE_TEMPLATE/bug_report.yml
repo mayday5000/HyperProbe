@@ -1,0 +1,52 @@
+# SPDX-License-Identifier: MIT
+name: Bug report
+description: Something does not build, boot or behave as documented.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report! Security issues: please use private reporting (SECURITY.md) instead.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, what happened instead?
+    validations:
+      required: true
+  - type: dropdown
+    id: host
+    attributes:
+      label: Where did it run?
+      options:
+        - QEMU/OVMF (TCG)
+        - QEMU/OVMF (KVM, nested)
+        - VMware Workstation/Player (nested)
+        - Real hardware (Intel)
+        - Real hardware (AMD)
+        - Build / tooling only
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Commit / version
+      placeholder: "git rev-parse --short HEAD"
+    validations:
+      required: true
+  - type: textarea
+    id: env
+    attributes:
+      label: Environment
+      description: OS / WSL, compiler and NASM versions, QEMU and OVMF versions or firmware vendor + version, Secure Boot on/off.
+  - type: textarea
+    id: config
+    attributes:
+      label: hyperprobe.toml
+      render: toml
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: _run/serial.log, the QEMU command line printed by scripts/run-qemu.sh, build output.
+      render: text

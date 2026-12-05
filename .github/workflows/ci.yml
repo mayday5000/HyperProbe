@@ -1,0 +1,130 @@
+# SPDX-License-Identifier: MIT
+# Author: Damian Andres Ulanowicz
+#
+# CI: standalone + EDK2 builds, host unit tests (ASan/UBSan), lint (clang-format, clang-tidy,
+# ruff, shellcheck), QEMU/OVMF smoke test via isa-debug-exit, docs link check.
+# Every job only runs `make` targets or scripts from the repository, so it can be replicated
+# locally step by step (see docs/SETUP.md "Running CI locally").
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  EDK2_TAG: edk2-stable202411
+
+jobs:
+  build:
+    name: build (standalone gcc + nasm)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install toolchain
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends build-essential g++ nasm
+      - name: Build HyperProbe.efi (includes check-ctors)
+        run: make build && make check
+      - uses: actions/upload-artifact@v4
+        with:
+          name: HyperProbe-standalone
+          path: _out/HyperProbe.efi
+
+  edk2:
+    name: build (EDK2 GCC5, DEBUG + RELEASE)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: hyperprobe
+      - name: Install EDK2 prerequisites
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends build-essential uuid-dev iasl nasm python3 python-is-python3 git
+      - name: Cache EDK2
+        id: cache-edk2
+        uses: actions/cache@v4
+        with:
+          path: edk2
+          key: edk2-${{ env.EDK2_TAG }}-${{ runner.os }}
+      - name: Fetch EDK2
+        if: steps.cache-edk2.outputs.cache-hit != 'true'
+        run: |
+          git clone -b "$EDK2_TAG" --depth 1 --recurse-submodules --shallow-submodules https://github.com/tianocore/edk2 edk2
+          make -C edk2/BaseTools -j"$(nproc)"
+      - name: Build DEBUG and RELEASE
+        working-directory: hyperprobe
+        env:
+          EDK2: ${{ github.workspace }}/edk2
+        run: |
+          scripts/build.sh edk2 DEBUG
+          scripts/build.sh edk2 RELEASE
+
+  test:
+    name: host tests (doctest + pytest, ASan/UBSan)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install pytest
+      - run: make test
+
+  lint:
+    name: lint (clang-format, clang-tidy, ruff, shellcheck, config)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install linters
+        run: |
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends clang-format-19 clang-tidy-19 shellcheck
+          python -m pip install ruff
+      - name: make lint
+        run: make lint CLANG_FORMAT=clang-format-19
+      - name: make tidy
+        run: make tidy CLANG_TIDY=clang-tidy-19
+
+  smoke:
+    name: QEMU/OVMF smoke (isa-debug-exit)
+    runs-on: ubuntu-24.04
+    needs: build
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install QEMU + OVMF
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends build-essential g++ nasm qemu-system-x86 ovmf python3
+      - name: Boot headless (SVM path, TCG) and run the self test
+        run: make smoke
+      - name: Build the hybrid ISO
+        run: make iso
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-logs
+          path: |
+            _run/serial.log
+            _run/debugcon.log
+            _run/qemu.log
+          if-no-files-found: ignore
+
+  docs:
+    name: docs link check
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Relative links and anchors (offline)
+        run: python3 tools/check_links.py
+      - name: External links
+        uses: lycheeverse/lychee-action@v2
+        with:
+          args: --no-progress --max-retries 2 --exclude 'github.com/mayday5000/HyperProbe' --exclude-path tests/host/third_party './**/*.md'
+          fail: true
