@@ -227,5 +227,11 @@ See [CONTRIBUTING.md](CONTRIBUTING.md), [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)
 
 ## License
 
-MIT © 2026 Damian Andres Ulanowicz. See [LICENSE](LICENSE). Third-party components and
-ideas-only references are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+HyperProbe is released under the MIT License, Copyright (c) 2026 Damian Andres Ulanowicz.
+The full text is in [LICENSE](LICENSE).
+
+Two third-party components are bundled in the tree: the Terminus font (SIL OFL 1.1; licence
+text in [`docs/licenses/OFL-1.1-Terminus.txt`](docs/licenses/OFL-1.1-Terminus.txt)) used for the
+firmware UI, and doctest (MIT, host unit tests only). Build and run dependencies, and sources
+consulted as ideas only (no code copied), are listed in
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
