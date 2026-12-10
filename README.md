@@ -1,8 +1,16 @@
+<p align="center">
+  <img src="assets/logo.png" alt="HyperProbe" width="380">
+</p>
+
 # HyperProbe
+
+<p align="center">
+  <img src="assets/boot-tab-qemu.png" alt="HyperProbe boot tab under QEMU" width="720">
+</p>
 
 HyperProbe is a UEFI application that performs deep inspection of the boot process, Secure Boot state, and CPU virtualization features, then optionally launches a thin hypervisor (VT-x or AMD-V) before transferring control to a selected boot target. It is designed for firmware engineers, security researchers, and anyone who needs to understand or intervene in the transition from firmware to operating system.
 
-The tool runs entirely in the pre-boot environment. It never requires an installed operating system. All analysis and the optional hypervisor are active before ExitBootServices, giving a privileged view of the platform that is normally hidden once an OS kernel takes control.
+The tool starts in the pre-boot environment and does not require an installed operating system. Platform analysis (CPU probe, Secure Boot audit, target selection) runs while Boot Services are available. If virtualization is enabled, the thin hypervisor is installed before ExitBootServices and stays resident: the selected bootloader and operating system run as the guest, and HyperProbe continues to observe VM exits after the firmware has exited.
 
 ## Purpose and Core Functionality
 
@@ -12,11 +20,12 @@ HyperProbe answers three practical questions that arise when debugging a modern 
 2. Does this CPU support VT-x or AMD-V, and are the features enabled in the firmware?
 3. Can I place a lightweight hypervisor underneath the bootloader so that I can later inspect guest memory, intercept events, or simply observe the transition?
 
-The application follows a deterministic phase machine:
+The application follows the stage machine in `StageMachine.hpp`:
 
-- Phase 1 (firmware): banner, CPU probe, configuration load, Secure Boot audit, interactive target selection.
-- Phase 2 (virtualization): optional construction of VMCS/VMCB, EPT/NPT page tables, and the first VMLAUNCH/VMRUN.
-- Phase 3 (guest): the selected bootloader or OS runs under the hypervisor. On return (or on a deliberate break), control returns to the HyperProbe console.
+- FirmwareShell: banner, CPU probe, configuration load, Secure Boot audit, target selection.
+- VmmInit / VirtOn: optional construction of the VMXON/VMCS or VMCB, EPT/NPT page tables, and the first VMLAUNCH/VMRUN.
+- GuestFirmware / GuestBootloader / GuestEarlyKernel / GuestKernel: the selected target runs under the hypervisor. Stages may be skipped (an EFI-stub kernel can go VirtOn to GuestEarlyKernel).
+- BreakIn: entered from any stage at or after VmmInit; leaving it returns to the stage it interrupted.
 
 A text-mode user interface (TUI) and a richer graphical UI are both available. The TUI is always present; the graphical UI is used when a suitable GOP mode can be negotiated.
 
@@ -181,10 +190,10 @@ make
 Copy the EFI binary to a USB stick or to the ESP and launch it from the UEFI shell:
 
 ```
-fs0:\HyperProbe.efi --sb          # Secure Boot audit only
-fs0:\HyperProbe.efi --cpu         # CPU feature dump only
-fs0:\HyperProbe.efi --tui         # force the text UI
-fs0:\HyperProbe.efi -c config.cfg --boot shim
+fs0:\HyperProbe.efi --sb                         # Secure Boot audit only
+fs0:\HyperProbe.efi --cpu                        # CPU feature dump only
+fs0:\HyperProbe.efi --tui                        # force the text UI
+fs0:\HyperProbe.efi -c \EFI\HyperProbe\hyperprobe.toml --boot x86-iso
 ```
 
 Host tests:
@@ -193,7 +202,7 @@ Host tests:
 make test
 ```
 
-All tests pass under ASan/UBSan. The parser tests include truncated and randomly corrupted PE images; the kstd tests cover the lock-free rings, the stage machine, and the new synchronization primitives.
+All tests pass under ASan/UBSan. The parser tests include truncated and randomly corrupted PE images; the kstd tests cover the lock-free rings, the stage machine, and the synchronization primitives.
 
 ## Scripts
 
@@ -245,7 +254,9 @@ The stage machine is a pure C++ class that records the current phase of the boot
 - HpStageFirmwareShell
 - HpStageVmmInit
 - HpStageVirtOn
+- HpStageGuestFirmware
 - HpStageGuestBootloader
+- HpStageGuestEarlyKernel
 - HpStageGuestKernel
 - HpStageBreakIn
 
@@ -278,21 +289,30 @@ A two-thread stress test pushes and pops millions of items under ThreadSanitizer
 
 ## Configuration File Format
 
-A simple key-value configuration file controls the majority of policy. Example:
+Policy is controlled by a TOML subset in `hyperprobe.toml`. Search order on the ESP is the directory of HyperProbe.efi, `\EFI\HyperProbe\hyperprobe.toml`, then `\hyperprobe.toml`. A path can also be passed with `-c`. Example:
 
-```
-backend = vmx
+```toml
+[boot]
+default = "x86-iso"     # name of a [target.*] section
+timeout = 5
+tui     = false
+
+[vmm]
+backend         = "auto"   # auto | svm | vmx | off
 hide_hypervisor = false
-ui_mode = auto
-boot_target = shimx64.efi
-break.ring_m1 = vmm-launch
+vmware_backdoor = false
+
+[debug]
+hotkey                      = "ctrl+alt+f12"
+break_on_exit_boot_services = false
+break_on_kernel_entry       = false
 ```
 
-The parser is deliberately small and re-entrant. Unknown keys produce a warning and are ignored. The same parser is used by the host tests so that malformed configuration files are rejected before they ever reach the firmware.
+Keys the firmware does not recognise (machine, qemu_args, and similar host-tooling keys) are ignored. Unknown keys produce a warning. The same parser is used by the host tests.
 
 ## Platform-Specific Support
 
-On AMD platforms the application can read SMU and SMN registers through the documented mailbox interface. This is used to surface additional CPU and power-management state that is not visible through CPUID. The access is performed only when the user has explicitly requested it and only while Boot Services are still available.
+On AMD platforms the application can read SMU and SMN registers through the documented mailbox interface. This is used to surface additional CPU and power-management state that is not visible through CPUID. Reads are allowed when the platform is bare metal, the codename is known, and `[platform].smu` is not `off` (the default is `auto`). Write-type messages stay behind `smu_writes = true`, which is off by default. Mailbox polls are bounded and give up instead of spinning.
 
 ## Debugging and Break-In
 
