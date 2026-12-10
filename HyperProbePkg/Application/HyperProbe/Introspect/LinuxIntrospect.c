@@ -1,19 +1,16 @@
 /** @file
-  LinuxIntrospect.c - Linux kernel introspection over a HP_MEM_ACCESSOR.
+  LinuxIntrospect.c - Linux kernel introspection over a memory accessor.
 
-  Works on whatever address space the accessor exposes: in phase 1 that is
-  the host identity map (useful for testing the walkers against memory
-  dumps); from phase 2 it is the guest via EPT/NPT, with the guest CR3
-  captured at break-in.
+  Reads the guest (or a host dump) through HP_MEM_ACCESSOR. In phase 1 the
+  accessor is the UEFI identity map; from phase 2 it is the guest via
+  EPT/NPT, with the guest CR3 captured at break-in.
 
-  Profile format (versioned JSON, produced by tools/hyperprobe_tools/profile.py
-  from vmlinux BTF or pahole; see tools/profiles/):
+  Profile format (versioned JSON, produced by tools/hyperprobe_tools):
     { "format": "hyperprobe-profile", "version": 1, "os": "linux",
       "release": "6.8.0-49-generic",
       "symbols": { "entry_SYSCALL_64": "0xffffffff82000080", ... },
       "offsets": { "task_struct.tasks": 2376, ... } }
-  The parser here is deliberately tiny: it scans every "key": value pair
-  regardless of nesting and maps known keys.
+  The parser scans every "key": value pair and maps known keys.
 
   SPDX-License-Identifier: MIT
   Author: Damian Andres Ulanowicz
@@ -21,248 +18,564 @@
 #include <HyperProbe/LinuxIntrospect.h>
 #include <HyperProbe/HpCpu.h>
 
-typedef struct {
-  CONST CHAR8 *Key;
-  UINTN Off;
-  UINT8 Size;
-} PROF_KEY;
-#define PS(k, f) {k, __builtin_offsetof (HP_LINUX_PROFILE, f), 8}
-#define PO(k, f) {k, __builtin_offsetof (HP_LINUX_PROFILE, f), 4}
+/* -------------------------------------------------------------------------- */
+/* Constants                                                                  */
+/* -------------------------------------------------------------------------- */
 
-STATIC CONST PROF_KEY mKeys[] = {
-    PS ("entry_SYSCALL_64", SymEntrySyscall64),
-    PS ("init_task", SymInitTask),
-    PS ("sys_call_table", SymSysCallTable),
-    PS ("modules", SymModules),
-    PS ("selinux_state", SymSelinuxState),
-    PS ("kernel_locked_down", SymKernelLockdown),
-    PS ("security_hook_heads", SymSecurityHookHeads),
-    PS ("linux_banner", SymLinuxBanner),
-    PS ("kprobe_table", SymKprobeTable),
-    PO ("task_struct.tasks", TaskTasks),
-    PO ("task_struct.pid", TaskPid),
-    PO ("task_struct.tgid", TaskTgid),
-    PO ("task_struct.comm", TaskComm),
-    PO ("task_struct.cred", TaskCred),
-    PO ("task_struct.real_cred", TaskRealCred),
-    PO ("task_struct.mm", TaskMm),
-    PO ("task_struct.seccomp", TaskSeccomp),
-    PO ("cred.uid", CredUid),
-    PO ("cred.euid", CredEuid),
-    PO ("cred.cap_effective", CredCapEff),
-    PO ("cred.cap_permitted", CredCapPrm),
-    PO ("cred.security", CredSecurity),
-    PO ("module.list", ModuleList),
-    PO ("module.name", ModuleName),
-    PO ("module.core_base", ModuleCoreBase),
-    PO ("module.core_size", ModuleCoreSize),
-    PO ("mm_struct.pgd", MmPgd),
+/* File-local constants. Anonymous enum so they are typed and not macros. */
+enum {
+    kProfileVersion       = 1,          /* profile format this parser accepts */
+    kKeyChars             = 64,         /* JSON key buffer */
+    kValChars             = 64,         /* JSON value buffer */
+    kPageSize             = 0x1000,     /* virtual-memory reader page */
+    kPageOffsetMask       = 0xFFF,
+    kKaslrAlign           = 0x200000,   /* slide must be a multiple of 2 MiB */
+    kTextWindowBelow      = 0x2000000,  /* 32 MiB below entry_SYSCALL_64 */
+    kTextWindowSpan       = 0x4000000,  /* 64 MiB total text window */
+    kPtrSize              = 8,
+    kU32Size              = 4,
+    kMaxModules           = 1024,
+    kMaxTasks             = 32768,
+    kTaskCommLen          = 16,         /* TASK_COMM_LEN */
+    kModuleNameLen        = 56,         /* MODULE_NAME_LEN */
+    kLockdownNone         = 0,
+    kLockdownIntegrityMax = 20,
+    kSelinuxEnforcingMask = 0xFF
 };
 
-EFI_STATUS HpLxLoadProfile (HP_LINUX_CTX *L, CONST CHAR8 *J, UINTN Len)
+/* -------------------------------------------------------------------------- */
+/* Profile key table                                                          */
+/* -------------------------------------------------------------------------- */
+
+typedef struct {
+    CONST CHAR8 *Key;
+    UINTN        Offset;
+    UINT8        Size;
+} ProfileKey;
+
+#define kSym(key, field) { key, __builtin_offsetof(HP_LINUX_PROFILE, field), kPtrSize }
+#define kOff(key, field) { key, __builtin_offsetof(HP_LINUX_PROFILE, field), kU32Size }
+
+STATIC CONST ProfileKey kProfileKeys[] = {
+    kSym("entry_SYSCALL_64", SymEntrySyscall64),
+    kSym("init_task", SymInitTask),
+    kSym("sys_call_table", SymSysCallTable),
+    kSym("modules", SymModules),
+    kSym("selinux_state", SymSelinuxState),
+    kSym("kernel_locked_down", SymKernelLockdown),
+    kSym("security_hook_heads", SymSecurityHookHeads),
+    kSym("linux_banner", SymLinuxBanner),
+    kSym("kprobe_table", SymKprobeTable),
+    kOff("task_struct.tasks", TaskTasks),
+    kOff("task_struct.pid", TaskPid),
+    kOff("task_struct.tgid", TaskTgid),
+    kOff("task_struct.comm", TaskComm),
+    kOff("task_struct.cred", TaskCred),
+    kOff("task_struct.real_cred", TaskRealCred),
+    kOff("task_struct.mm", TaskMm),
+    kOff("task_struct.seccomp", TaskSeccomp),
+    kOff("cred.uid", CredUid),
+    kOff("cred.euid", CredEuid),
+    kOff("cred.cap_effective", CredCapEff),
+    kOff("cred.cap_permitted", CredCapPrm),
+    kOff("cred.security", CredSecurity),
+    kOff("module.list", ModuleList),
+    kOff("module.name", ModuleName),
+    kOff("module.core_base", ModuleCoreBase),
+    kOff("module.core_size", ModuleCoreSize),
+    kOff("mm_struct.pgd", MmPgd),
+};
+
+/* -------------------------------------------------------------------------- */
+/* Small readers                                                              */
+/* -------------------------------------------------------------------------- */
+/**
+ * @brief Linux symbol.
+ *
+ * @param linuxCtx
+ * @param (symbol
+ * @return
+ */
+STATIC UINT64 LinuxSymbol(HP_LINUX_CTX *linuxCtx, UINT64 symbol)
 {
-  UINTN i = 0, hits = 0;
-  HpMemSet (&L->Prof, 0, sizeof (L->Prof));
-  while (i < Len) {
-    CHAR8 key[64], val[64];
-    UINTN k = 0, v = 0, j;
-    if (J[i] != '"') {
-      i++;
-      continue;
+    if (symbol == 0) {
+        return 0;
     }
-    for (i++; i < Len && J[i] != '"' && k < sizeof (key) - 1; i++) key[k++] = J[i];
-    key[k] = 0;
-    i++;
-    for (j = i; j < Len && (J[j] == ' ' || J[j] == '\t' || J[j] == '\r' || J[j] == '\n'); j++);
-    if (j >= Len || J[j] != ':') continue; /* not a key */
-    for (j++; j < Len && (J[j] == ' ' || J[j] == '\t' || J[j] == '\r' || J[j] == '\n'); j++);
-    if (j < Len && J[j] == '"') {
-      for (j++; j < Len && J[j] != '"' && v < sizeof (val) - 1; j++) val[v++] = J[j];
-      if (j < Len) j++;
-    } else
-      for (; j < Len && J[j] != ',' && J[j] != '}' && J[j] != ' ' && J[j] != '\n' && v < sizeof (val) - 1; j++)
-        val[v++] = J[j];
-    val[v] = 0;
-    if (!HpStrCmpA (key, "release")) {
-      HpStrCpyA (L->Prof.Release, sizeof (L->Prof.Release), val);
-    } else if (!HpStrCmpA (key, "version")) {
-      UINT64 ver;
-      if (HpParseU64 (val, &ver) && ver != 1) return EFI_INCOMPATIBLE_VERSION;
-    } else {
-      UINTN n;
-      UINT64 num;
-      for (n = 0; n < HP_ARRAY_SIZE (mKeys); n++) {
-        if (HpStrCmpA (key, mKeys[n].Key) || !HpParseU64 (val, &num)) continue;
-        if (mKeys[n].Size == 8)
-          *(UINT64 *)((UINT8 *)&L->Prof + mKeys[n].Off) = num;
-        else
-          *(UINT32 *)((UINT8 *)&L->Prof + mKeys[n].Off) = (UINT32)num;
-        hits++;
-      }
+    return symbol + (UINT64)linuxCtx->KaslrSlide;
+}
+
+/**
+ * @brief Read a 64-bit value from guest virtual memory.
+ *
+ * @param linuxCtx  Introspection context.
+ * @param va        Virtual address.
+ * @return Value, or 0 if the read failed.
+ */
+STATIC UINT64 LinuxRead64(HP_LINUX_CTX *linuxCtx, UINT64 va)
+{
+    UINT64 value = 0;
+
+    HpLxReadVirt(linuxCtx, va, &value, kPtrSize);
+    return value;
+}
+
+/**
+ * @brief Read a 32-bit value from guest virtual memory.
+ *
+ * @param linuxCtx  Introspection context.
+ * @param va        Virtual address.
+ * @return Value, or 0 if the read failed.
+ */
+STATIC UINT32 LinuxRead32(HP_LINUX_CTX *linuxCtx, UINT64 va)
+{
+    UINT32 value = 0;
+
+    HpLxReadVirt(linuxCtx, va, &value, kU32Size);
+    return value;
+}
+
+/**
+ * @brief True when the character is JSON whitespace.
+ *
+ * @param ch  Character to test.
+ * @return TRUE for space, tab, CR, LF.
+ */
+STATIC BOOLEAN IsJsonSpace(CHAR8 ch)
+{
+    return ch == ' ' || ch == '\t' || ch == '\r' || ch == '\n';
+}
+
+/* -------------------------------------------------------------------------- */
+/* Profile loader                                                             */
+/* -------------------------------------------------------------------------- */
+/**
+ * @brief Lx load profile.
+ *
+ * @param linuxCtx
+ * @param json
+ * @param length
+ * @return
+ */
+EFI_STATUS HpLxLoadProfile(HP_LINUX_CTX *linuxCtx, CONST CHAR8 *json, UINTN length)
+{
+    UINTN index = 0;
+    UINTN hits = 0;
+
+    HpMemSet(&linuxCtx->Prof, 0, sizeof(linuxCtx->Prof));
+
+    while (index < length) {
+        CHAR8 key[kKeyChars];
+        CHAR8 value[kValChars];
+        UINTN keyLen = 0;
+        UINTN valueLen = 0;
+        UINTN cursor;
+
+        /* Look for the opening quote of a key. */
+        if (json[index] != '"') {
+            index++;
+            continue;
+        }
+
+        /* Copy the key up to the closing quote. */
+        for (index++; index < length && json[index] != '"' && keyLen < sizeof(key) - 1; index++) {
+            key[keyLen++] = json[index];
+        }
+        key[keyLen] = '\0';
+        index++;
+
+        /* Expect ':' after optional whitespace. */
+        for (cursor = index; cursor < length && IsJsonSpace(json[cursor]); cursor++) {
+        }
+        if (cursor >= length || json[cursor] != ':') {
+            continue;
+        }
+
+        /* Skip whitespace after the colon. */
+        for (cursor++; cursor < length && IsJsonSpace(json[cursor]); cursor++) {
+        }
+
+        /* Value is either a quoted string or a bare token. */
+        if (cursor < length && json[cursor] == '"') {
+            for (cursor++; cursor < length && json[cursor] != '"' && valueLen < sizeof(value) - 1; cursor++) {
+                value[valueLen++] = json[cursor];
+            }
+            if (cursor < length) {
+                cursor++;
+            }
+        } else {
+            for (; cursor < length &&
+                   json[cursor] != ',' && json[cursor] != '}' &&
+                   json[cursor] != ' ' && json[cursor] != '\n' &&
+                   valueLen < sizeof(value) - 1;
+                 cursor++) {
+                value[valueLen++] = json[cursor];
+            }
+        }
+        value[valueLen] = '\0';
+
+        if (HpStrCmpA(key, "release") == 0) {
+            HpStrCpyA(linuxCtx->Prof.Release, sizeof(linuxCtx->Prof.Release), value);
+        } else if (HpStrCmpA(key, "version") == 0) {
+            UINT64 version = 0;
+
+            if (HpParseU64(value, &version) && version != kProfileVersion) {
+                return EFI_INCOMPATIBLE_VERSION;
+            }
+        } else {
+            UINTN keyIndex;
+            UINT64 number = 0;
+
+            for (keyIndex = 0; keyIndex < HP_ARRAY_SIZE(kProfileKeys); keyIndex++) {
+                if (HpStrCmpA(key, kProfileKeys[keyIndex].Key) != 0) {
+                    continue;
+                }
+                if (!HpParseU64(value, &number)) {
+                    continue;
+                }
+
+                /* Store into the profile at the recorded offset. */
+                if (kProfileKeys[keyIndex].Size == kPtrSize) {
+                    *(UINT64 *)((UINT8 *)&linuxCtx->Prof + kProfileKeys[keyIndex].Offset) = number;
+                } else {
+                    *(UINT32 *)((UINT8 *)&linuxCtx->Prof + kProfileKeys[keyIndex].Offset) = (UINT32)number;
+                }
+                hits++;
+            }
+        }
+
+        index = cursor;
     }
-    i = j;
-  }
-  L->ProfileLoaded = hits > 0;
-  HP_INFO ("linux profile '%s': %u fields\n", L->Prof.Release, (UINT32)hits);
-  return hits ? EFI_SUCCESS : EFI_NOT_FOUND;
+
+    linuxCtx->ProfileLoaded = (hits > 0);
+    HP_INFO("linux profile '%s': %u fields\n", linuxCtx->Prof.Release, (UINT32)hits);
+    return hits ? EFI_SUCCESS : EFI_NOT_FOUND;
 }
 
-/* KASLR: LSTAR holds the randomised entry_SYSCALL_64 (or the PTI trampoline *
- * entry_SYSCALL_64_trampoline on some kernels - checked by 2 MiB alignment). */
-EFI_STATUS HpLxComputeSlide (HP_LINUX_CTX *L, UINT64 Lstar)
+/* -------------------------------------------------------------------------- */
+/* KASLR slide                                                                */
+/* -------------------------------------------------------------------------- */
+/**
+ * @brief Lx compute slide.
+ *
+ * @param linuxCtx
+ * @param (linuxCtx->Prof.SymEntrySyscall64
+ * @return
+ */
+EFI_STATUS HpLxComputeSlide(HP_LINUX_CTX *linuxCtx, UINT64 lstar)
 {
-  if (!L->Prof.SymEntrySyscall64) return EFI_NOT_READY;
-  L->KaslrSlide = (INT64)(Lstar - L->Prof.SymEntrySyscall64);
-  L->SlideKnown = (L->KaslrSlide & 0x1FFFFF) == 0; /* KASLR granularity 2 MiB */
-  HP_INFO ("KASLR slide %lx (%s)\n", (UINT64)L->KaslrSlide,
-           L->SlideKnown ? "aligned" : "UNALIGNED - PTI trampoline/FineIBT?");
-  return L->SlideKnown ? EFI_SUCCESS : EFI_COMPROMISED_DATA;
-}
-
-STATIC UINT64 Sym (HP_LINUX_CTX *L, UINT64 A)
-{
-  return A ? A + (UINT64)L->KaslrSlide : 0;
-}
-
-BOOLEAN HpLxReadVirt (HP_LINUX_CTX *L, UINT64 Va, VOID *Buf, UINTN Len)
-{
-  UINT8 *out = (UINT8 *)Buf;
-  while (Len) {
-    HP_WALK w;
-    UINTN chunk = 0x1000 - (UINTN)(Va & 0xFFF);
-    if (chunk > Len) chunk = Len;
-    if (!HpPageWalk (L->Mem, L->Cr3, &L->Mode, Va, &w) || !w.Present) return FALSE;
-    if (!L->Mem->ReadPhys (L->Mem, w.Pa, out, chunk)) return FALSE;
-    out += chunk;
-    Va += chunk;
-    Len -= chunk;
-  }
-  return TRUE;
-}
-STATIC UINT64 Rd64 (HP_LINUX_CTX *L, UINT64 Va)
-{
-  UINT64 v = 0;
-  HpLxReadVirt (L, Va, &v, 8);
-  return v;
-}
-STATIC UINT32 Rd32 (HP_LINUX_CTX *L, UINT64 Va)
-{
-  UINT32 v = 0;
-  HpLxReadVirt (L, Va, &v, 4);
-  return v;
-}
-
-VOID HpLxCheckControlRegs (CONST HP_GUEST_STATE *S)
-{
-  HpPrint ("CR0 %016lx  WP=%u PG=%u\n", S->Cr0, (UINT32)((S->Cr0 >> 16) & 1), (UINT32)((S->Cr0 >> 31) & 1));
-  HpPrint ("CR4 %016lx  SMEP=%u SMAP=%u UMIP=%u PKE=%u CET=%u LA57=%u\n", S->Cr4, (UINT32)((S->Cr4 >> 20) & 1),
-           (UINT32)((S->Cr4 >> 21) & 1), (UINT32)((S->Cr4 >> 11) & 1), (UINT32)((S->Cr4 >> 22) & 1),
-           (UINT32)((S->Cr4 >> 23) & 1), (UINT32)((S->Cr4 >> 12) & 1));
-  HpPrint ("EFER %lx NXE=%u  LSTAR %016lx  IDTR %016lx/%x  GDTR %016lx/%x\n", S->Efer, (UINT32)((S->Efer >> 11) & 1),
-           S->Lstar, S->IdtrBase, S->IdtrLimit, S->GdtrBase, S->GdtrLimit);
-  if (S->Cr0 & HP_BIT (31)) {
-    if (!(S->Cr0 & HP_BIT (16))) HpPrint ("  !! CR0.WP clear: kernel can write read-only pages (rootkit pattern)\n");
-    if (!(S->Cr4 & HP_BIT (20))) HpPrint ("  !! SMEP off\n");
-    if (!(S->Cr4 & HP_BIT (21))) HpPrint ("  !! SMAP off\n");
-  }
-}
-
-EFI_STATUS HpLxListTasks (HP_LINUX_CTX *L, UINTN Max)
-{
-  UINT64 head, cur;
-  UINTN n = 0;
-  if (!L->ProfileLoaded || !L->SlideKnown || !L->Prof.SymInitTask) return EFI_NOT_READY;
-  head = Sym (L, L->Prof.SymInitTask) + L->Prof.TaskTasks;
-  cur = head;
-  HpPrint ("  PID   TGID  task_struct       cred              comm\n");
-  do {
-    UINT64 task = cur - L->Prof.TaskTasks;
-    CHAR8 comm[17];
-    HpMemSet (comm, 0, sizeof (comm));
-    HpLxReadVirt (L, task + L->Prof.TaskComm, comm, 16);
-    HpPrint ("  %-5u %-5u %016lx  %016lx  %s\n", Rd32 (L, task + L->Prof.TaskPid), Rd32 (L, task + L->Prof.TaskTgid),
-             task, Rd64 (L, task + L->Prof.TaskCred), comm);
-    cur = Rd64 (L, cur); /* list_head.next */
-  } while (cur && cur != head && ++n < Max);
-  return EFI_SUCCESS;
-}
-
-EFI_STATUS HpLxShowCred (HP_LINUX_CTX *L, UINT32 Pid)
-{
-  UINT64 head, cur;
-  UINTN n = 0;
-  if (!L->ProfileLoaded || !L->SlideKnown) return EFI_NOT_READY;
-  head = cur = Sym (L, L->Prof.SymInitTask) + L->Prof.TaskTasks;
-  do {
-    UINT64 task = cur - L->Prof.TaskTasks;
-    if (Rd32 (L, task + L->Prof.TaskPid) == Pid) {
-      UINT64 c = Rd64 (L, task + L->Prof.TaskCred), rc = Rd64 (L, task + L->Prof.TaskRealCred);
-      HpPrint ("pid %u cred %lx real_cred %lx%s\n", Pid, c, rc, c != rc ? "  (override active)" : "");
-      HpPrint ("  uid %u euid %u  cap_eff %016lx cap_prm %016lx  security %lx\n", Rd32 (L, c + L->Prof.CredUid),
-               Rd32 (L, c + L->Prof.CredEuid), Rd64 (L, c + L->Prof.CredCapEff), Rd64 (L, c + L->Prof.CredCapPrm),
-               Rd64 (L, c + L->Prof.CredSecurity));
-      return EFI_SUCCESS;
+    if (linuxCtx->Prof.SymEntrySyscall64 == 0) {
+        return EFI_NOT_READY;
     }
-    cur = Rd64 (L, cur);
-  } while (cur && cur != head && ++n < 32768);
-  return EFI_NOT_FOUND;
+
+    linuxCtx->KaslrSlide = (INT64)(lstar - linuxCtx->Prof.SymEntrySyscall64);
+    linuxCtx->SlideKnown = ((linuxCtx->KaslrSlide & (kKaslrAlign - 1)) == 0);
+
+    HP_INFO("KASLR slide %lx (%s)\n",
+            (UINT64)linuxCtx->KaslrSlide,
+            linuxCtx->SlideKnown ? "aligned" : "UNALIGNED - PTI trampoline/FineIBT?");
+
+    return linuxCtx->SlideKnown ? EFI_SUCCESS : EFI_COMPROMISED_DATA;
 }
 
-EFI_STATUS HpLxListModules (HP_LINUX_CTX *L)
+/* -------------------------------------------------------------------------- */
+/* Virtual memory                                                             */
+/* -------------------------------------------------------------------------- */
+/**
+ * @brief Lx read virt.
+ *
+ * @param linuxCtx
+ * @param va
+ * @param buffer
+ * @param length
+ * @return
+ */
+BOOLEAN HpLxReadVirt(HP_LINUX_CTX *linuxCtx, UINT64 va, VOID *buffer, UINTN length)
 {
-  UINT64 head, cur;
-  UINTN n = 0;
-  if (!L->ProfileLoaded || !L->SlideKnown || !L->Prof.SymModules) return EFI_NOT_READY;
-  head = Sym (L, L->Prof.SymModules);
-  cur = Rd64 (L, head);
-  while (cur && cur != head && n++ < 1024) {
-    UINT64 mod = cur - L->Prof.ModuleList;
-    CHAR8 name[57];
-    HpMemSet (name, 0, sizeof (name));
-    HpLxReadVirt (L, mod + L->Prof.ModuleName, name, 56);
-    HpPrint ("  %016lx  %-24s base %016lx size %x\n", mod, name, Rd64 (L, mod + L->Prof.ModuleCoreBase),
-             Rd32 (L, mod + L->Prof.ModuleCoreSize));
-    cur = Rd64 (L, cur);
-  }
-  return EFI_SUCCESS;
-}
+    UINT8 *out = (UINT8 *)buffer;
 
-/* Every sys_call_table slot must point inside core kernel text. We approximate *
- * the text range as [entry_SYSCALL_64 - 32 MiB, + 32 MiB) unless the profile   *
- * grows _stext/_etext (TODO).                                                   */
-EFI_STATUS HpLxCheckSyscallTable (HP_LINUX_CTX *L, UINTN Count)
-{
-  UINT64 tbl, lo, hi;
-  UINTN i, bad = 0;
-  if (!L->ProfileLoaded || !L->SlideKnown || !L->Prof.SymSysCallTable) return EFI_NOT_READY;
-  tbl = Sym (L, L->Prof.SymSysCallTable);
-  lo = Sym (L, L->Prof.SymEntrySyscall64) - 0x2000000;
-  hi = lo + 0x4000000;
-  for (i = 0; i < Count; i++) {
-    UINT64 e = Rd64 (L, tbl + i * 8);
-    if (e < lo || e >= hi) {
-      HpPrint ("  !! syscall %u -> %016lx (outside kernel text)\n", (UINT32)i, e);
-      bad++;
+    while (length > 0) {
+        HP_WALK walk;
+        UINTN pageOffset = (UINTN)(va & kPageOffsetMask);
+        UINTN chunk = kPageSize - pageOffset;
+
+        if (chunk > length) {
+            chunk = length;
+        }
+
+        if (!HpPageWalk(linuxCtx->Mem, linuxCtx->Cr3, &linuxCtx->Mode, va, &walk) ||
+            !walk.Present) {
+            return FALSE;
+        }
+        if (!linuxCtx->Mem->ReadPhys(linuxCtx->Mem, walk.Pa, out, chunk)) {
+            return FALSE;
+        }
+
+        out += chunk;
+        va += chunk;
+        length -= chunk;
     }
-  }
-  HpPrint ("sys_call_table %lx: %u/%u entries suspicious\n", tbl, (UINT32)bad, (UINT32)Count);
-  return EFI_SUCCESS;
+
+    return TRUE;
 }
 
-EFI_STATUS HpLxShowLsmState (HP_LINUX_CTX *L)
+/* -------------------------------------------------------------------------- */
+/* Control-register audit                                                     */
+/* -------------------------------------------------------------------------- */
+/**
+ * @brief Lx check control regs.
+ *
+ * @param state
+ */
+VOID HpLxCheckControlRegs(CONST HP_GUEST_STATE *state)
 {
-  if (!L->ProfileLoaded || !L->SlideKnown) return EFI_NOT_READY;
-  if (L->Prof.SymKernelLockdown) {
-    STATIC CONST CHAR8 *Lvl[] = {"none", "integrity", "confidentiality"};
-    UINT32 v = Rd32 (L, Sym (L, L->Prof.SymKernelLockdown));
-    /* enum lockdown_reason: <= LOCKDOWN_INTEGRITY_MAX -> integrity, etc. Profile *
-     * should carry the boundaries; we print the raw value plus a guess.          */
-    HpPrint ("lockdown: raw %u (%s)\n", v, v == 0 ? Lvl[0] : (v < 20 ? Lvl[1] : Lvl[2]));
-  }
-  if (L->Prof.SymSelinuxState)
-    HpPrint ("selinux_state.enforcing: %u\n", (UINT32)(Rd64 (L, Sym (L, L->Prof.SymSelinuxState)) & 0xFF));
-  if (L->Prof.SymSecurityHookHeads)
-    HpPrint ("security_hook_heads @ %lx (6.x: static-call LSM slots - see DESIGN)\n",
-             Sym (L, L->Prof.SymSecurityHookHeads));
-  return EFI_SUCCESS;
+    HpPrint("CR0 %016lx  WP=%u PG=%u\n",
+            state->Cr0,
+            (UINT32)((state->Cr0 & CR0_WP) != 0),
+            (UINT32)((state->Cr0 & CR0_PG) != 0));
+    HpPrint("CR4 %016lx  SMEP=%u SMAP=%u UMIP=%u PKE=%u CET=%u LA57=%u\n",
+            state->Cr4,
+            (UINT32)((state->Cr4 & CR4_SMEP) != 0),
+            (UINT32)((state->Cr4 & CR4_SMAP) != 0),
+            (UINT32)((state->Cr4 & CR4_UMIP) != 0),
+            (UINT32)((state->Cr4 & CR4_PKE) != 0),
+            (UINT32)((state->Cr4 & CR4_CET) != 0),
+            (UINT32)((state->Cr4 & CR4_LA57) != 0));
+    HpPrint("EFER %lx NXE=%u  LSTAR %016lx  IDTR %016lx/%x  GDTR %016lx/%x\n",
+            state->Efer,
+            (UINT32)((state->Efer & EFER_NXE) != 0),
+            state->Lstar,
+            state->IdtrBase, state->IdtrLimit,
+            state->GdtrBase, state->GdtrLimit);
+
+    /* Only meaningful once paging is on. */
+    if ((state->Cr0 & CR0_PG) != 0) {
+        if ((state->Cr0 & CR0_WP) == 0) {
+            HpPrint("  !! CR0.WP clear: kernel can write read-only pages (rootkit pattern)\n");
+        }
+        if ((state->Cr4 & CR4_SMEP) == 0) {
+            HpPrint("  !! SMEP off\n");
+        }
+        if ((state->Cr4 & CR4_SMAP) == 0) {
+            HpPrint("  !! SMAP off\n");
+        }
+    }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Task list                                                                  */
+/* -------------------------------------------------------------------------- */
+/**
+ * @brief Lx list tasks.
+ *
+ * @param linuxCtx
+ * @param max
+ * @return
+ */
+EFI_STATUS HpLxListTasks(HP_LINUX_CTX *linuxCtx, UINTN max)
+{
+    UINT64 listHead;
+    UINT64 cursor;
+    UINTN printed = 0;
+
+    if (!linuxCtx->ProfileLoaded || !linuxCtx->SlideKnown || linuxCtx->Prof.SymInitTask == 0) {
+        return EFI_NOT_READY;
+    }
+
+    /* init_task.tasks is the circular list head. */
+    listHead = LinuxSymbol(linuxCtx, linuxCtx->Prof.SymInitTask) + linuxCtx->Prof.TaskTasks;
+    cursor = listHead;
+
+    HpPrint("  PID   TGID  task_struct       cred              comm\n");
+
+    do {
+        UINT64 task = cursor - linuxCtx->Prof.TaskTasks;
+        CHAR8 comm[kTaskCommLen + 1];
+
+        HpMemSet(comm, 0, sizeof(comm));
+        HpLxReadVirt(linuxCtx, task + linuxCtx->Prof.TaskComm, comm, kTaskCommLen);
+
+        HpPrint("  %-5u %-5u %016lx  %016lx  %s\n",
+                LinuxRead32(linuxCtx, task + linuxCtx->Prof.TaskPid),
+                LinuxRead32(linuxCtx, task + linuxCtx->Prof.TaskTgid),
+                task,
+                LinuxRead64(linuxCtx, task + linuxCtx->Prof.TaskCred),
+                comm);
+
+        cursor = LinuxRead64(linuxCtx, cursor);   /* list_head.next */
+    } while (cursor != 0 && cursor != listHead && ++printed < max);
+
+    return EFI_SUCCESS;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Credentials                                                                */
+/* -------------------------------------------------------------------------- */
+/**
+ * @brief Lx show cred.
+ *
+ * @param linuxCtx
+ * @param pid
+ * @return
+ */
+EFI_STATUS HpLxShowCred(HP_LINUX_CTX *linuxCtx, UINT32 pid)
+{
+    UINT64 listHead;
+    UINT64 cursor;
+    UINTN visited = 0;
+
+    if (!linuxCtx->ProfileLoaded || !linuxCtx->SlideKnown) {
+        return EFI_NOT_READY;
+    }
+
+    listHead = LinuxSymbol(linuxCtx, linuxCtx->Prof.SymInitTask) + linuxCtx->Prof.TaskTasks;
+    cursor = listHead;
+
+    do {
+        UINT64 task = cursor - linuxCtx->Prof.TaskTasks;
+
+        if (LinuxRead32(linuxCtx, task + linuxCtx->Prof.TaskPid) == pid) {
+            UINT64 cred = LinuxRead64(linuxCtx, task + linuxCtx->Prof.TaskCred);
+            UINT64 realCred = LinuxRead64(linuxCtx, task + linuxCtx->Prof.TaskRealCred);
+
+            HpPrint("pid %u cred %lx real_cred %lx%s\n",
+                    pid, cred, realCred,
+                    (cred != realCred) ? "  (override active)" : "");
+            HpPrint("  uid %u euid %u  cap_eff %016lx cap_prm %016lx  security %lx\n",
+                    LinuxRead32(linuxCtx, cred + linuxCtx->Prof.CredUid),
+                    LinuxRead32(linuxCtx, cred + linuxCtx->Prof.CredEuid),
+                    LinuxRead64(linuxCtx, cred + linuxCtx->Prof.CredCapEff),
+                    LinuxRead64(linuxCtx, cred + linuxCtx->Prof.CredCapPrm),
+                    LinuxRead64(linuxCtx, cred + linuxCtx->Prof.CredSecurity));
+            return EFI_SUCCESS;
+        }
+
+        cursor = LinuxRead64(linuxCtx, cursor);
+    } while (cursor != 0 && cursor != listHead && ++visited < kMaxTasks);
+
+    return EFI_NOT_FOUND;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Modules                                                                    */
+/* -------------------------------------------------------------------------- */
+/**
+ * @brief Lx list modules.
+ *
+ * @param linuxCtx
+ * @return
+ */
+EFI_STATUS HpLxListModules(HP_LINUX_CTX *linuxCtx)
+{
+    UINT64 listHead;
+    UINT64 cursor;
+    UINTN count = 0;
+
+    if (!linuxCtx->ProfileLoaded || !linuxCtx->SlideKnown || linuxCtx->Prof.SymModules == 0) {
+        return EFI_NOT_READY;
+    }
+
+    listHead = LinuxSymbol(linuxCtx, linuxCtx->Prof.SymModules);
+    cursor = LinuxRead64(linuxCtx, listHead);
+
+    while (cursor != 0 && cursor != listHead && count++ < kMaxModules) {
+        UINT64 module = cursor - linuxCtx->Prof.ModuleList;
+        CHAR8 name[kModuleNameLen + 1];
+
+        HpMemSet(name, 0, sizeof(name));
+        HpLxReadVirt(linuxCtx, module + linuxCtx->Prof.ModuleName, name, kModuleNameLen);
+
+        HpPrint("  %016lx  %-24s base %016lx size %x\n",
+                module,
+                name,
+                LinuxRead64(linuxCtx, module + linuxCtx->Prof.ModuleCoreBase),
+                LinuxRead32(linuxCtx, module + linuxCtx->Prof.ModuleCoreSize));
+
+        cursor = LinuxRead64(linuxCtx, cursor);
+    }
+
+    return EFI_SUCCESS;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Syscall table                                                              */
+/* -------------------------------------------------------------------------- */
+/**
+ * @brief Lx check syscall table.
+ *
+ * @param linuxCtx
+ * @param count
+ * @return
+ */
+EFI_STATUS HpLxCheckSyscallTable(HP_LINUX_CTX *linuxCtx, UINTN count)
+{
+    UINT64 table;
+    UINT64 windowLo;
+    UINT64 windowHi;
+    UINTN index;
+    UINTN suspicious = 0;
+
+    if (!linuxCtx->ProfileLoaded || !linuxCtx->SlideKnown || linuxCtx->Prof.SymSysCallTable == 0) {
+        return EFI_NOT_READY;
+    }
+
+    table = LinuxSymbol(linuxCtx, linuxCtx->Prof.SymSysCallTable);
+    windowLo = LinuxSymbol(linuxCtx, linuxCtx->Prof.SymEntrySyscall64) - kTextWindowBelow;
+    windowHi = windowLo + kTextWindowSpan;
+
+    for (index = 0; index < count; index++) {
+        UINT64 entry = LinuxRead64(linuxCtx, table + index * kPtrSize);
+
+        if (entry < windowLo || entry >= windowHi) {
+            HpPrint("  !! syscall %u -> %016lx (outside kernel text)\n", (UINT32)index, entry);
+            suspicious++;
+        }
+    }
+
+    HpPrint("sys_call_table %lx: %u/%u entries suspicious\n",
+            table, (UINT32)suspicious, (UINT32)count);
+    return EFI_SUCCESS;
+}
+
+/* -------------------------------------------------------------------------- */
+/* LSM / lockdown                                                             */
+/* -------------------------------------------------------------------------- */
+/**
+ * @brief Lx show lsm state.
+ *
+ * @param !linuxCtx->SlideKnown
+ * @return
+ */
+EFI_STATUS HpLxShowLsmState(HP_LINUX_CTX *linuxCtx)
+{
+    if (!linuxCtx->ProfileLoaded || !linuxCtx->SlideKnown) {
+        return EFI_NOT_READY;
+    }
+
+    if (linuxCtx->Prof.SymKernelLockdown != 0) {
+        STATIC CONST CHAR8 *kLevels[] = { "none", "integrity", "confidentiality" };
+        UINT32 raw = LinuxRead32(linuxCtx, LinuxSymbol(linuxCtx, linuxCtx->Prof.SymKernelLockdown));
+        CONST CHAR8 *label;
+
+        if (raw == kLockdownNone) {
+            label = kLevels[0];
+        } else if (raw < kLockdownIntegrityMax) {
+            label = kLevels[1];
+        } else {
+            label = kLevels[2];
+        }
+        HpPrint("lockdown: raw %u (%s)\n", raw, label);
+    }
+
+    if (linuxCtx->Prof.SymSelinuxState != 0) {
+        UINT64 state = LinuxRead64(linuxCtx, LinuxSymbol(linuxCtx, linuxCtx->Prof.SymSelinuxState));
+
+        HpPrint("selinux_state.enforcing: %u\n", (UINT32)(state & kSelinuxEnforcingMask));
+    }
+
+    if (linuxCtx->Prof.SymSecurityHookHeads != 0) {
+        HpPrint("security_hook_heads @ %lx (6.x: static-call LSM slots)\n",
+                LinuxSymbol(linuxCtx, linuxCtx->Prof.SymSecurityHookHeads));
+    }
+
+    return EFI_SUCCESS;
 }

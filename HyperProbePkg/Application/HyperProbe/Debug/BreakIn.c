@@ -22,24 +22,44 @@
 #include <HyperProbe/BreakIn.h>
 
 STATIC volatile BOOLEAN mPending;
+/**
+ * @brief Hp Break In Pending.
+ *
+ * @return
+ */
 BOOLEAN HpBreakInPending (VOID)
 {
   return mPending;
 }
+
+/**
+ * @brief Break in clear.
+ *
+ */
 VOID HpBreakInClear (VOID)
 {
   mPending = FALSE;
 }
 
 /* ---- hotkey spec parsing --------------------------------------------------- */
+/**
+ * @brief Hotkey parse.
+ *
+ * @param Spec
+ * @param K
+ * @return
+ */
 BOOLEAN HpHotkeyParse (CONST CHAR8 *Spec, HP_HOTKEY *K)
 {
   CHAR8 tok[16];
   UINTN n;
+
   HpMemSet (K, 0, sizeof (*K));
+
   while (*Spec) {
     for (n = 0; *Spec && *Spec != '+' && n + 1 < sizeof (tok); Spec++) tok[n++] = *Spec;
     tok[n] = 0;
+
     if (*Spec == '+') Spec++;
     if (!HpStrICmpA (tok, "ctrl"))
       K->Mods |= HP_MOD_CTRL;
@@ -49,7 +69,9 @@ BOOLEAN HpHotkeyParse (CONST CHAR8 *Spec, HP_HOTKEY *K)
       K->Mods |= HP_MOD_SHIFT;
     else if ((tok[0] == 'f' || tok[0] == 'F') && tok[1]) {
       UINT64 f = 0;
+
       HpParseU64 (tok + 1, &f);
+
       if (f < 1 || f > 12) return FALSE;
       K->UefiScan = (UINT16)(f <= 10 ? SCAN_F1 + f - 1 : (f == 11 ? 0x15 : SCAN_F12));
       K->Ps2Make = (UINT8)(f <= 10 ? 0x3B + f - 1 : (f == 11 ? 0x57 : 0x58));
@@ -64,25 +86,42 @@ BOOLEAN HpHotkeyParse (CONST CHAR8 *Spec, HP_HOTKEY *K)
     } else
       return FALSE;
   }
+
   return K->UefiScan || K->UefiChar || K->Ps2Make;
 }
 
 /* ---- PS/2 scancode set 1 detector ------------------------------------------ */
+/**
+ * @brief Ps2detector init.
+ *
+ * @param D
+ * @param K
+ */
 VOID HpPs2DetectorInit (HP_PS2_DETECTOR *D, CONST HP_HOTKEY *K)
 {
   HpMemSet (D, 0, sizeof (*D));
   D->Key = *K;
 }
 
+/**
+ * @brief Ps2detector feed.
+ *
+ * @param D
+ * @param Sc
+ * @return
+ */
 BOOLEAN HpPs2DetectorFeed (HP_PS2_DETECTOR *D, UINT8 Sc)
 {
   BOOLEAN brk = (Sc & 0x80) != 0;
   UINT8 make = Sc & 0x7F;
   UINT32 bit = 0;
+
   if (Sc == 0xE0) {
     D->E0 = TRUE;
+
     return FALSE;
   }
+
   if (make == 0x1D)
     bit = HP_MOD_CTRL; /* L/R Ctrl (R = E0 1D) */
   else if (make == 0x38)
@@ -90,20 +129,30 @@ BOOLEAN HpPs2DetectorFeed (HP_PS2_DETECTOR *D, UINT8 Sc)
   else if ((make == 0x2A || make == 0x36) && !D->E0)
     bit = HP_MOD_SHIFT;
   D->E0 = FALSE;
+
   if (bit) {
     if (brk)
       D->Mods &= ~bit;
     else
       D->Mods |= bit;
+
     return FALSE;
   }
+
   return !brk && make == D->Key.Ps2Make && (D->Mods & D->Key.Mods) == D->Key.Mods;
 }
 
 /* ---- serial escape detector ------------------------------------------------- */
+/**
+ * @brief Serial detector init.
+ *
+ * @param D
+ * @param Spec
+ */
 VOID HpSerialDetectorInit (HP_SERIAL_DETECTOR *D, CONST CHAR8 *Spec)
 {
   HpMemSet (D, 0, sizeof (*D));
+
   while (*Spec && D->Len < sizeof (D->Seq)) {
     if (Spec[0] == '^' && Spec[1]) {
       D->Seq[D->Len++] = (CHAR8)(Spec[1] & 0x1F);
@@ -113,20 +162,35 @@ VOID HpSerialDetectorInit (HP_SERIAL_DETECTOR *D, CONST CHAR8 *Spec)
       D->Seq[D->Len++] = *Spec++;
   }
 }
+/**
+ * @brief Hp Serial Detector Feed.
+ *
+ * @param D
+ * @param C
+ * @return
+ */
 BOOLEAN HpSerialDetectorFeed (HP_SERIAL_DETECTOR *D, CHAR8 C)
 {
   if (!D->Len) return FALSE;
   if (C == D->Seq[D->Pos]) {
     if (++D->Pos == D->Len) {
       D->Pos = 0;
+
       return TRUE;
     }
   } else
     D->Pos = (C == D->Seq[0]) ? 1 : 0;
+
   return FALSE;
 }
 
 /* ---- phase 1: UEFI key notify ---------------------------------------------- */
+/**
+ * @brief On hotkey.
+ *
+ * @param KeyData
+ * @return
+ */
 STATIC EFI_STATUS EFIAPI OnHotkey (EFI_KEY_DATA *KeyData)
 {
   (VOID) KeyData;
@@ -134,6 +198,12 @@ STATIC EFI_STATUS EFIAPI OnHotkey (EFI_KEY_DATA *KeyData)
   return EFI_SUCCESS;
 }
 
+/**
+ * @brief Break in install uefi hotkey.
+ *
+ * @param Cfg
+ * @return
+ */
 EFI_STATUS HpBreakInInstallUefiHotkey (IN CONST HP_CONFIG *Cfg)
 {
   EFI_SIMPLE_TEXT_INPUT_EX_PROTOCOL *tx = NULL;
@@ -142,11 +212,20 @@ EFI_STATUS HpBreakInInstallUefiHotkey (IN CONST HP_CONFIG *Cfg)
   VOID *h = NULL;
   EFI_STATUS st;
   UINT32 i;
+
   if (!HpHotkeyParse (Cfg->Hotkey, &hk)) {
+/**
+ * @brief HP WARN.
+ *
+ * @param '%s'\n"
+ * @param Cfg->Hotkey
+ */
     HP_WARN ("invalid hotkey '%s'\n", Cfg->Hotkey);
     return EFI_INVALID_PARAMETER;
   }
+
   st = gHpBS->HandleProtocol (gHpST->ConsoleInHandle, &gHpTextInExGuid, (VOID **)&tx);
+
   if (EFI_ERROR (st)) {
     HP_WARN ("console has no SimpleTextInputEx; hotkey only via serial/C key\n");
     return st;
@@ -157,12 +236,19 @@ EFI_STATUS HpBreakInInstallUefiHotkey (IN CONST HP_CONFIG *Cfg)
     kd.Key.ScanCode = hk.UefiScan;
     kd.Key.UnicodeChar = hk.UefiChar;
     kd.KeyState.KeyShiftState = EFI_SHIFT_STATE_VALID;
+
     if (hk.Mods & HP_MOD_CTRL)
       kd.KeyState.KeyShiftState |= (i & 1) ? EFI_RIGHT_CONTROL_PRESSED : EFI_LEFT_CONTROL_PRESSED;
+
     if (hk.Mods & HP_MOD_ALT) kd.KeyState.KeyShiftState |= (i & 2) ? EFI_RIGHT_ALT_PRESSED : EFI_LEFT_ALT_PRESSED;
     if (hk.Mods & HP_MOD_SHIFT) kd.KeyState.KeyShiftState |= EFI_LEFT_SHIFT_PRESSED;
     tx->RegisterKeyNotify (tx, &kd, OnHotkey, &h);
   }
+/**
+ * @brief HP INFO.
+ *
+ * @param phase
+ */
   HP_INFO ("hotkey %s armed (UEFI phase)\n", Cfg->Hotkey);
   return EFI_SUCCESS;
 }

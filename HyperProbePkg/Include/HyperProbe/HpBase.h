@@ -69,6 +69,7 @@ extern EFI_GUID gHpGopGuid;
 extern EFI_GUID gHpSmbios3TableGuid;
 extern EFI_GUID gHpSmbiosTableGuid;
 extern EFI_GUID gHpAcpi20TableGuid;
+
 extern EFI_GUID gHpHyperProbeVarGuid; /* our own NV variables (boot counter, staged settings) */
 
 /* Tiny freestanding helpers (Core/Libc.c). */

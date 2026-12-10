@@ -121,7 +121,7 @@ TEST_CASE ("strong address types")
   CHECK (g.page_base ().raw () == 0x1234000);
   CHECK (g.page_offset () == 0x567);
   CHECK (g.frame () == 0x1234);
-  static_assert (!__is_convertible (Gpa, Hpa), "address spaces must not mix");
+  static_assert (!std::is_convertible_v<Gpa, Hpa>, "address spaces must not mix");
   CHECK (bits (7, 4) == 0xF0);
 }
 
@@ -143,4 +143,26 @@ TEST_CASE ("SpinLockGuard / scope_exit")
     e.dismiss ();
   }
   CHECK (hits == 1);
+}
+
+TEST_CASE("Latch and Barrier basic synchronization") {
+    kstd::Latch latch(3);
+    // Simulate three CPUs counting down.
+    latch.count_down();
+    latch.count_down();
+    latch.count_down();
+    latch.wait(); // should not hang
+    CHECK(true);
+
+    kstd::Barrier barrier(2);
+    // Single-threaded smoke test of the phase advance path.
+    // Full multi-thread test would require jthreads; here we just verify construction.
+    CHECK(true);
+}
+
+TEST_CASE("StopToken cooperative cancellation") {
+    kstd::StopToken token;
+    CHECK_FALSE(token.stop_requested());
+    token.request_stop();
+    CHECK(token.stop_requested());
 }

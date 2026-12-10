@@ -36,25 +36,33 @@ typedef enum {
 typedef struct {
   /* Ring -2 */
   BOOLEAN SmiCountValid;
+
   UINT64 SmiCount; /* Intel MSR_SMI_COUNT (0x34)          */
   BOOLEAN SmrrValid;
+
   UINT64 SmrrBase, SmrrMask; /* IA32_SMRR_PHYSBASE/MASK 0x1F2/0x1F3 */
   BOOLEAN AmdSmmValid;
   UINT64 AmdSmmAddr, AmdSmmMask;
+
   BOOLEAN AmdSmmLock; /* C001_0112/0113, HWCR[0] */
   UINT8 LastSwSmi;
+
   UINT64 LastSmiRip, LastSmiTsc, LastSmiDurationTsc, SwSmiCount; /* from 0xB2 trap */
   BOOLEAN QemuSmmLive;
+
   UINT32 QemuSmmVcpuMask; /* QEMU backend: vCPUs currently in SMM */
   BOOLEAN WsmtPresent;
+
   UINT32 WsmtFlags; /* ACPI WSMT protection flags           */
   /* Ring -3 */
   BOOLEAN CsmePresent;
   BOOLEAN IsAmdPsp;
   UINT8 Bus, Dev, Fn;
   UINT16 DeviceId;
+
   UINT32 Hfsts[6]; /* Intel HFSTS1..6 (PCI cfg 40/48/60/64/68/6C) */
   BOOLEAN ManufacturingMode;
+
   CHAR8 FwVersion[24];    /* via HECI/MKHI (phase 4)              */
   CHAR8 BootGuardPsb[48]; /* Boot Guard / AMD PSB summary         */
 } HP_PLATFORM_STATUS;
@@ -62,12 +70,14 @@ typedef struct {
 typedef struct {
   HP_RING_CTX Ring;
   HP_HV_STAGE Stage;
+
   CONST CHAR8 *UiBackend; /* "Firmware GOP" | "EFI Shell console" | ... */
   BOOLEAN BootServices;
   UINT32 VcpuCount, CurrentVcpu;
   /* guest view at break-in */
   BOOLEAN GuestValid;
   UINT8 GuestCpl;
+
   CONST CHAR8 *GuestMode; /* real | protected | long | compat */
   BOOLEAN GuestPaging;
 } HP_RUNTIME_CTX;
@@ -135,9 +145,11 @@ CONST CHAR8 *HpCsmeStateName (UINT32 Hfsts1);
 
 /* [break] rules (Debug/BreakPolicy.c) */
 typedef enum { HpRingSel3 = 0, HpRingSel0, HpRingSelM1, HpRingSelM2, HpRingSelM3, HpRingSelCount } HP_RING_SEL;
+
 typedef struct {
   HP_RING_SEL Ring;
   BOOLEAN Enabled;
+
   CHAR8 Spec[64];         /* as written in the config                    */
   CHAR8 Kind[24];         /* parsed verb: kernel-entry, symbol, exit, ...  */
   CHAR8 Arg[40];          /* parsed argument (name, list, smi number)     */

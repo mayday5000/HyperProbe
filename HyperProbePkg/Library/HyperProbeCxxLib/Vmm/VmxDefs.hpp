@@ -113,10 +113,12 @@ enum class Field : u32 {
 
 /// Field width class decoded from the encoding (bits 14:13).
 enum class Width : u32 { W16 = 0, W64 = 1, W32 = 2, Natural = 3 };
+
 constexpr Width width_of (Field f) noexcept
 {
   return Width ((u32 (f) >> 13) & 3);
 }
+
 static_assert (width_of (Field::GuestRip) == Width::Natural);
 static_assert (width_of (Field::EptPointer) == Width::W64);
 static_assert (width_of (Field::ExitReason) == Width::W32);
@@ -148,18 +150,22 @@ enum class Exit : u32 {
 namespace pin {                                  // Pin-based (25.6.1)
 inline constexpr u32 NmiExiting = u32 (bit (3)); ///< NMI -> VM exit (break-in IPI)
 inline constexpr u32 VirtualNmis = u32 (bit (5));
+
 inline constexpr u32 PreemptionTimer = u32 (bit (6)); ///< hotkey/serial polling
 } // namespace pin
 namespace proc { // Primary processor-based (25.6.2)
 inline constexpr u32 UseIoBitmaps = u32 (bit (25));
+
 inline constexpr u32 MonitorTrapFlag = u32 (bit (27)); ///< single-step
 inline constexpr u32 UseMsrBitmaps = u32 (bit (28));   ///< otherwise every RDMSR/WRMSR exits
 inline constexpr u32 ActivateSecondary = u32 (bit (31));
 } // namespace proc
 namespace proc2 { // Secondary processor-based (25.6.2)
 inline constexpr u32 EnableEpt = u32 (bit (1));
+
 inline constexpr u32 EnableRdtscp = u32 (bit (3)); ///< else RDTSCP #UD in the guest
 inline constexpr u32 EnableVpid = u32 (bit (5));
+
 inline constexpr u32 UnrestrictedGuest = u32 (bit (7)); ///< real-mode AP start-up w/o emulation
 inline constexpr u32 EnableInvpcid = u32 (bit (12));
 inline constexpr u32 EnableXsaves = u32 (bit (20));
@@ -192,14 +198,17 @@ constexpr u32 adjust_controls (u32 desired, u64 cap) noexcept
 {
   return (desired | u32 (cap)) & u32 (cap >> 32);
 }
+
 static_assert (adjust_controls (0, 0x0000'0016'0000'0016ull) == 0x16, "must-be-1 bits are forced");
 static_assert (adjust_controls (0x80, 0x0000'0016'0000'0000ull) == 0, "unsupported bits are dropped");
 
 /// EPT paging-structure entry bits (SDM 29.3.2, tables 29-1..29-6).
 namespace ept {
 inline constexpr u64 Read = bit (0), Write = bit (1), Exec = bit (2);
+
 inline constexpr unsigned MemTypeShift = 3; ///< bits 5:3 in leaf entries (0 UC, 6 WB)
 inline constexpr u64 IgnorePat = bit (6);
+
 inline constexpr u64 Large = bit (7); ///< 2 MiB (PDE) / 1 GiB (PDPTE) leaf
 inline constexpr u64 Accessed = bit (8), Dirty = bit (9);
 /// EPTP (SDM 25.6.11): memory type WB (6) in bits 2:0, page-walk length - 1 = 3 in bits 5:3.

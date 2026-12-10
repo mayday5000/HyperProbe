@@ -5,6 +5,11 @@
 **/
 #include <HyperProbe/UiTheme.h>
 
+/* -------------------------------------------------------------------------- */
+/* Theme                                                                      */
+/* -------------------------------------------------------------------------- */
+
+
 /*                     R    G    B   x256 efi16 */
 CONST HP_UI_RGB gHpPalette[HpColCount] = {
     {56, 189, 248, 75, 11, "cyan"},      /* #38BDF8 */
@@ -25,10 +30,16 @@ CONST HP_UI_RGB gHpPalette[HpColCount] = {
     {15, 23, 42, 234, 0, "popup_bg"},    /* #0F172A */
 };
 
+/**
+ * @brief Hp Font Lookup.
+ *
+ * @param Cp
+ */
 CONST UINT8 *HpFontLookup (UINT16 Cp)
 {
   UINTN lo = 0, hi = gHpFont8x16Count; /* table is sorted for ASCII+most; linear fallback */
   UINTN i;
+
   if (Cp >= 0x20 && Cp < 0x7F) return gHpFont8x16[Cp - 0x20].Rows;
   for (i = 0x7F - 0x20; i < hi; i++)
     if (gHpFont8x16[i].Cp == Cp) return gHpFont8x16[i].Rows;

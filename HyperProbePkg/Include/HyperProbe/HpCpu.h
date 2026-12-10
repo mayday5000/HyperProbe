@@ -15,42 +15,52 @@ static __inline VOID HpCpuid (UINT32 L, UINT32 S, UINT32 *A, UINT32 *B, UINT32 *
 {
   AsmCpuidEx (L, S, A, B, C, D);
 }
+
 static __inline UINT64 HpRdmsr (UINT32 M)
 {
   return AsmReadMsr64 (M);
 }
+
 static __inline UINT64 HpReadCr0 (VOID)
 {
   return AsmReadCr0 ();
 }
+
 static __inline UINT64 HpReadCr2 (VOID)
 {
   return AsmReadCr2 ();
 }
+
 static __inline UINT64 HpReadCr3 (VOID)
 {
   return AsmReadCr3 ();
 }
+
 static __inline UINT64 HpReadCr4 (VOID)
 {
   return AsmReadCr4 ();
 }
+
 static __inline VOID HpOut8 (UINT16 P, UINT8 V)
 {
   IoWrite8 (P, V);
 }
+
 static __inline UINT8 HpIn8 (UINT16 P)
 {
   return IoRead8 (P);
 }
+
 static __inline VOID HpOut32 (UINT16 P, UINT32 V)
 {
   IoWrite32 (P, V);
 }
+
 static __inline UINT32 HpIn32 (UINT16 P)
 {
   return IoRead32 (P);
 }
+
 static __inline VOID HpPause (VOID)
 {
   CpuPause ();
@@ -59,23 +69,30 @@ static __inline VOID HpPause (VOID)
 static inline VOID HpCpuid (UINT32 L, UINT32 S, UINT32 *A, UINT32 *B, UINT32 *C, UINT32 *D)
 {
   UINT32 a, b, c, d;
+
   __asm__ __volatile__ ("cpuid" : "=a"(a), "=b"(b), "=c"(c), "=d"(d) : "a"(L), "c"(S));
+
   if (A) {
     *A = a;
   }
+
   if (B) {
     *B = b;
   }
+
   if (C) {
     *C = c;
   }
+
   if (D) {
     *D = d;
   }
 }
+
 static inline UINT64 HpRdmsr (UINT32 M)
 {
   UINT32 lo, hi;
+
   __asm__ __volatile__ ("rdmsr" : "=a"(lo), "=d"(hi) : "c"(M));
   return ((UINT64)hi << 32) | lo;
 }
@@ -83,6 +100,7 @@ static inline UINT64 HpRdmsr (UINT32 M)
 static inline UINT64 HpReadCr0 (VOID)
 {
   UINT64 v;
+
   __asm__ __volatile__ ("mov %%cr0, %0" : "=r"(v));
   return v;
 }
@@ -91,6 +109,7 @@ static inline UINT64 HpReadCr0 (VOID)
 static inline UINT64 HpReadCr2 (VOID)
 {
   UINT64 v;
+
   __asm__ __volatile__ ("mov %%cr2, %0" : "=r"(v));
   return v;
 }
@@ -99,6 +118,7 @@ static inline UINT64 HpReadCr2 (VOID)
 static inline UINT64 HpReadCr3 (VOID)
 {
   UINT64 v;
+
   __asm__ __volatile__ ("mov %%cr3, %0" : "=r"(v));
   return v;
 }
@@ -107,6 +127,7 @@ static inline UINT64 HpReadCr3 (VOID)
 static inline UINT64 HpReadCr4 (VOID)
 {
   UINT64 v;
+
   __asm__ __volatile__ ("mov %%cr4, %0" : "=r"(v));
   return v;
 }
@@ -115,22 +136,28 @@ static inline VOID HpOut8 (UINT16 P, UINT8 V)
 {
   __asm__ __volatile__ ("outb %0, %1" : : "a"(V), "Nd"(P));
 }
+
 static inline UINT8 HpIn8 (UINT16 P)
 {
   UINT8 v;
+
   __asm__ __volatile__ ("inb %1, %0" : "=a"(v) : "Nd"(P));
   return v;
 }
+
 static inline VOID HpOut32 (UINT16 P, UINT32 V)
 {
   __asm__ __volatile__ ("outl %0, %1" : : "a"(V), "Nd"(P));
 }
+
 static inline UINT32 HpIn32 (UINT16 P)
 {
   UINT32 v;
+
   __asm__ __volatile__ ("inl %1, %0" : "=a"(v) : "Nd"(P));
   return v;
 }
+
 static inline VOID HpPause (VOID)
 {
   __asm__ __volatile__ ("pause");
@@ -138,10 +165,20 @@ static inline VOID HpPause (VOID)
 #endif
 
 /* Architectural MSRs used by HyperProbe. */
+#define MSR_IA32_TSC                 0x00000010  /* Time-Stamp Counter */
+#define MSR_IA32_APIC_BASE           0x0000001B  /* APIC base */
 #define MSR_IA32_FEATURE_CONTROL     0x0000003A
+#define MSR_IA32_MTRRCAP             0x000000FE  /* MTRR capabilities */
+#define MSR_IA32_SYSENTER_CS         0x00000174
+#define MSR_IA32_SYSENTER_ESP        0x00000175
+#define MSR_IA32_SYSENTER_EIP        0x00000176
+#define MSR_IA32_PAT                 0x00000277  /* Page Attribute Table */
+#define MSR_IA32_MTRR_DEF_TYPE       0x000002FF  /* MTRR default type */
 #define MSR_IA32_VMX_BASIC           0x00000480
 #define MSR_IA32_VMX_PROCBASED_CTLS2 0x0000048B
 #define MSR_IA32_VMX_EPT_VPID_CAP    0x0000048C
+#define MSR_IA32_VMX_FIRST           0x00000480  /* first VMX capability MSR */
+#define MSR_IA32_VMX_LAST            0x00000491  /* last VMX capability MSR */
 #define MSR_IA32_EFER                0xC0000080
 #define MSR_IA32_STAR                0xC0000081
 #define MSR_IA32_LSTAR               0xC0000082
@@ -173,6 +210,7 @@ typedef struct {
   CHAR8 VendorStr[13];
   CHAR8 Brand[49];
   UINT32 Family, Model, Stepping;
+
   BOOLEAN HypervisorPresent;  /* CPUID.1:ECX[31] - running nested?      */
   CHAR8 HypervisorVendor[13]; /* CPUID.40000000h signature               */
   /* Intel VT-x */

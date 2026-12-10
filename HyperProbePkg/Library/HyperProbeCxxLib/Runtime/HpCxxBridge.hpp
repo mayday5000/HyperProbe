@@ -47,6 +47,7 @@ constexpr EFI_STATUS to_efi (Status s) noexcept
     case Status::device_error: return EFI_DEVICE_ERROR;
     case Status::not_implemented: return EFI_UNSUPPORTED;
   }
+
   return EFI_DEVICE_ERROR;
 }
 

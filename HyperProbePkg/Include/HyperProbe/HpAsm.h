@@ -55,13 +55,16 @@ HP_U64 HP_ASMCALL HpAsmReadCr0 (void);
 HP_U64 HP_ASMCALL HpAsmReadCr2 (void);
 HP_U64 HP_ASMCALL HpAsmReadCr3 (void);
 HP_U64 HP_ASMCALL HpAsmReadCr4 (void);
+
 void HP_ASMCALL HpAsmWriteCr0 (HP_U64 V);
 void HP_ASMCALL HpAsmWriteCr3 (HP_U64 V);
 void HP_ASMCALL HpAsmWriteCr4 (HP_U64 V);
 /** RDMSR. @warning #GP on an unimplemented MSR; use HpSafeRdmsr (host IDT fix-up) for probing. */
 HP_U64 HP_ASMCALL HpAsmReadMsr (HP_U32 Index);
+
 void HP_ASMCALL HpAsmWriteMsr (HP_U32 Index, HP_U64 Value);
 HP_U64 HP_ASMCALL HpAsmReadRflags (void);
+
 void HP_ASMCALL HpAsmCli (void);
 void HP_ASMCALL HpAsmSti (void);
 /** XSAVE64/XRSTOR64 of the components in @p Mask. @pre Area 64-byte aligned, sized per CPUID.0Dh. */
@@ -74,6 +77,7 @@ void HP_ASMCALL HpAsmReloadSegments (HP_U16 Cs, HP_U16 Ds);
 /* ---- VmxAsm.nasm ------------------------------------------------------- */
 HP_U8 HP_ASMCALL HpAsmVmxOn (HP_U64 *VmxonPa); /**< enter VMX root (SDM 31.3 VMXON) */
 HP_U8 HP_ASMCALL HpAsmVmxOff (void);
+
 HP_U8 HP_ASMCALL HpAsmVmClear (HP_U64 *VmcsPa); /**< launch state := clear */
 HP_U8 HP_ASMCALL HpAsmVmPtrLd (HP_U64 *VmcsPa); /**< make VMCS current */
 HP_U8 HP_ASMCALL HpAsmVmRead (HP_U64 Field, HP_U64 *Value);
@@ -109,8 +113,10 @@ extern HP_U8 HpApTrampolinePatch[];
 
 /* ---- implemented in C++ (HyperProbeCxxLib), called from asm -------------- */
 HP_U8 HP_ASMCALL HpVmxExitHandler (void *Gprs);
+
 void HP_ASMCALL HpVmxResumeFailed (HP_U64 Status);
 HP_U8 HP_ASMCALL HpSvmExitHandler (void *Gprs);
+
 void HP_ASMCALL HpHostExceptionHandler (void *Frame);
 
 #ifdef __cplusplus

@@ -1,24 +1,120 @@
 # SPDX-License-Identifier: MIT
 # Author: Damian Andres Ulanowicz
 #
-# Optional API documentation: `doxygen Doxyfile` -> docs/api/html (ignored by git).
+# Full browsable documentation: file tree, classes, structs, unions,
+# namespaces, search, and source browser.
+# Generate: doxygen Doxyfile
+# Open:     docs/api/html/index.html
+
 PROJECT_NAME           = "HyperProbe"
 PROJECT_BRIEF          = "UEFI-launched thin hypervisor for boot and Secure Boot debugging"
 OUTPUT_DIRECTORY       = docs/api
-INPUT                  = HyperProbePkg/Include HyperProbePkg/Library/HyperProbeCxxLib README.md docs/CODING.md
-FILE_PATTERNS          = *.h *.hpp *.cpp *.md
+
+INPUT                  = HyperProbePkg \
+                         scripts \
+                         tools \
+                         tests \
+                         setup \
+                         config \
+                         docs \
+                         README.md \
+                         Makefile \
+                         deploy_linux.sh \
+                         deploy_windows.ps1
+
+FILE_PATTERNS          = *.h *.hpp *.c *.cpp *.cc \
+                         *.sh *.ps1 *.py *.toml *.md \
+                         Makefile *.mak *.inc
+
 RECURSIVE              = YES
-EXCLUDE_PATTERNS       = */third_party/*
-USE_MDFILE_AS_MAINPAGE = README.md
-EXTRACT_ALL            = NO
+EXCLUDE                = _out docs/api
+EXCLUDE_PATTERNS       = */third_party/* */_out/* *.o *.efi
+
+# Extract everything so structs, classes, unions and statics all appear.
+EXTRACT_ALL            = YES
 EXTRACT_STATIC         = YES
+EXTRACT_PRIVATE        = YES
+EXTRACT_LOCAL_CLASSES  = YES
+EXTRACT_LOCAL_METHODS  = YES
+EXTRACT_ANON_NSPACES   = YES
+HIDE_UNDOC_MEMBERS     = NO
+HIDE_UNDOC_CLASSES     = NO
+HIDE_FRIEND_COMPOUNDS  = NO
+HIDE_SCOPE_NAMES       = NO
+INTERNAL_DOCS          = YES
+CASE_SENSE_NAMES       = YES
+
+# Show structs as structs (not collapsed into typedefs).
+TYPEDEF_HIDES_STRUCT   = NO
+
 JAVADOC_AUTOBRIEF      = YES
 OPTIMIZE_OUTPUT_FOR_C  = NO
 MARKDOWN_SUPPORT       = YES
+AUTOLINK_SUPPORT       = YES
+USE_MDFILE_AS_MAINPAGE = README.md
+
 ENABLE_PREPROCESSING   = YES
+MACRO_EXPANSION        = NO
 PREDEFINED             = KSTD_FREESTANDING HYPERPROBE_STANDALONE "EFIAPI=" "HP_ASMCALL="
+
+# ---- HTML navigation, indexes, search ----
 GENERATE_HTML          = YES
 GENERATE_LATEX         = NO
+HTML_OUTPUT            = html
+
+# Left tree + top tabs (Files, Classes, Namespaces, ...).
+GENERATE_TREEVIEW      = YES
+DISABLE_INDEX          = NO
+FULL_SIDEBAR           = YES
+HTML_DYNAMIC_MENUS     = YES
+HTML_DYNAMIC_SECTIONS  = YES
+HTML_INDEX_NUM_ENTRIES = 100
+
+# Alphabetical index and separate lists.
+ALPHABETICAL_INDEX     = YES
+COLS_IN_ALPHA_INDEX    = 5
+IGNORE_PREFIX          = HP_ Hp hp kstd
+
+# Search box (client-side).
+SEARCHENGINE           = YES
+SERVER_BASED_SEARCH    = NO
+EXTERNAL_SEARCH        = NO
+
+# Directory structure in the file list.
+FULL_PATH_NAMES        = YES
+STRIP_FROM_PATH        =
+STRIP_FROM_INC_PATH    =
+
+# Source browser.
+SOURCE_BROWSER         = NO
+INLINE_SOURCES         = NO
+STRIP_CODE_COMMENTS    = NO
+REFERENCED_BY_RELATION = YES
+REFERENCES_RELATION    = YES
+REFERENCES_LINK_SOURCE = YES
+
+# Class / struct / union indexes (no Graphviz required).
 HAVE_DOT               = NO
-WARN_IF_UNDOCUMENTED   = NO
+CLASS_DIAGRAMS         = NO
+CALL_GRAPH             = NO
+CALLER_GRAPH           = NO
+UML_LOOK               = NO
+
+# Extra index pages.
+GENERATE_TODOLIST      = YES
+GENERATE_TESTLIST      = YES
+GENERATE_BUGLIST       = YES
+GENERATE_DEPRECATEDLIST= YES
+
+SHOW_FILES             = YES
+SHOW_NAMESPACES        = YES
+SHOW_USED_FILES        = YES
+SHOW_INCLUDE_FILES     = YES
+
+SORT_MEMBER_DOCS       = YES
+SORT_BRIEF_DOCS        = YES
+SORT_MEMBERS_CTORS_1ST = YES
+
 QUIET                  = YES
+WARN_IF_UNDOCUMENTED   = NO
+WARN_IF_DOC_ERROR      = NO

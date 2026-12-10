@@ -61,6 +61,7 @@ public:
   {
     for (u16 i = 0; i < nsect_; ++i) {
       Section s{};
+
       if (!read_section (i, s) || !v (s)) return;
     }
   }

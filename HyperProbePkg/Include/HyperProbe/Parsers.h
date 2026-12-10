@@ -25,6 +25,7 @@ typedef struct {
   UINT32 EntryRva;
   UINT32 SizeOfImage;
   UINT16 NumberOfSections;
+
   CHAR8 PdbName[64]; /**< CodeView RSDS path tail, "" if stripped */
 } HP_PE_INFO;
 

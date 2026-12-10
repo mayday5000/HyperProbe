@@ -44,6 +44,7 @@ template <class T> struct pool_delete {
 /// Frees @c pages 4 KiB pages; T must be trivially destructible (hardware structures).
 template <class T> struct page_delete {
   usize pages = 1;
+
   void operator() (T *p) const noexcept
   {
     static_assert (is_trivially_destructible_v<T>);
@@ -52,6 +53,7 @@ template <class T> struct page_delete {
 };
 template <class T> struct dma_delete {
   usize pages = 1;
+
   void operator() (T *p) const noexcept
   {
     static_assert (is_trivially_destructible_v<T>);
@@ -66,6 +68,7 @@ template <class T> struct dma_delete {
 template <class T, class D = pool_delete<T>> class unique_ptr {
 public:
   constexpr unique_ptr () noexcept = default;
+
   constexpr unique_ptr (nullptr_t) noexcept {}
   constexpr explicit unique_ptr (T *p, D d = D{}) noexcept : p_ (p), d_ (d) {}
   unique_ptr (const unique_ptr &) = delete;
@@ -77,8 +80,10 @@ public:
       reset (exchange (o.p_, nullptr));
       d_ = o.d_;
     }
+
     return *this;
   }
+
   ~unique_ptr () { reset (); }
 
   constexpr T *get () const noexcept { return p_; }
@@ -91,12 +96,15 @@ public:
   void reset (T *p = nullptr) noexcept
   {
     T *old = exchange (p_, p);
+
     if (old) d_ (old);
   }
+
   const D &get_deleter () const noexcept { return d_; }
 
 private:
   T *p_ = nullptr;
+
   [[no_unique_address]] D d_{};
 };
 
@@ -104,6 +112,7 @@ private:
 template <class T, class... A> unique_ptr<T> make_pooled (A &&...a) noexcept
 {
   void *m = pool_alloc (sizeof (T));
+
   if (!m) return {};
   return unique_ptr<T> (::new (m) T (forward<A> (a)...));
 }
@@ -112,6 +121,7 @@ template <class T, class... A> unique_ptr<T> make_pooled (A &&...a) noexcept
 template <class T> unique_ptr<T, page_delete<T>> make_pages (usize pages = (sizeof (T) + 4095) / 4096) noexcept
 {
   void *m = page_alloc (pages);
+
   if (!m) return {};
   for (usize i = 0; i < pages * 4096; ++i) static_cast<u8 *> (m)[i] = 0;
   return unique_ptr<T, page_delete<T>> (static_cast<T *> (m), page_delete<T>{pages});

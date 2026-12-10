@@ -140,14 +140,17 @@ typedef enum { HpVmmOff = 0, HpVmmAuto, HpVmmVmx, HpVmmSvm } HP_VMM_BACKEND;
 typedef struct {
   CHAR8 Name[32]; /* from [target.<name>]               */
   HP_TARGET_KIND Kind;
+
   CHAR8 Arch[16];             /* x86_64 | aarch64 | riscv64 | ...   */
   CHAR16 Path[HP_PATH_MAX];   /* iso / efi / wic / u-boot.bin       */
   CHAR16 Loader[HP_PATH_MAX]; /* EFI loader inside an ISO           */
   CHAR16 Kernel[HP_PATH_MAX];
   CHAR16 Initrd[HP_PATH_MAX];
   CHAR16 Dtb[HP_PATH_MAX];
+
   CHAR16 Symbols[HP_PATH_MAX]; /* vmlinux / System.map               */
   CHAR8 Cmdline[512];
+
   CHAR8 Transport[32];    /* native | gdb | uart+jtag           */
   BOOLEAN NativeBootable; /* HyperProbe.efi can launch it        */
 } HP_TARGET;
@@ -158,6 +161,7 @@ typedef struct {
   /* [boot] */
   CHAR8 DefaultTarget[32];
   UINT32 TimeoutSec;
+
   BOOLEAN ShowTui; /* always show the picker            */
   UINTN TargetCount;
   HP_TARGET Targets[HP_MAX_TARGETS];
@@ -178,6 +182,7 @@ typedef struct {
   BOOLEAN BreakOnExitBootServices;
   BOOLEAN BreakOnKernelEntry;
   BOOLEAN BreakOnFirstSyscall;
+
   CHAR8 GdbStub[16]; /* "off" | "com2" | "debugcon"       */
   /* [introspect] */
   CHAR16 Profile[HP_PATH_MAX]; /* offsets JSON generated from BTF   */
@@ -187,6 +192,7 @@ typedef struct {
   BOOLEAN SbWatchVars;
   /* [assist] */
   BOOLEAN AssistEnable;
+
   CHAR8 AssistTransport[16]; /* "off" | "serial" | "vmcall"      */
   /* [ui] */
   UINT8 UiMode;            /* HP_UI_MODE: always | auto | never */

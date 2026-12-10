@@ -35,6 +35,7 @@ public:
   Result<> enable (Vcpu &v) noexcept;
   /// Fill the VMCS from the current CPU and VMLAUNCH in place. TODO(phase 2).
   Result<> launch (Vcpu &v) noexcept;
+
   void read_state (Vcpu &v, HP_GUEST_STATE &s) noexcept;
   void write_state (Vcpu &v, const HP_GUEST_STATE &s) noexcept;
   /// RIP += VM-exit instruction length (0x440C); clears STI/MOV-SS blocking (0x4824 bits 1:0).

@@ -26,6 +26,7 @@ public:
   {
     if (was_enabled_) HpAsmSti ();
   }
+
   InterruptGuard (const InterruptGuard &) = delete;
   InterruptGuard &operator= (const InterruptGuard &) = delete;
 
@@ -79,6 +80,7 @@ public:
   {
     if (ok_ && prev_) HpAsmVmPtrLd (&prev_);
   }
+
   bool ok () const noexcept { return ok_; }
   ScopedVmcs (const ScopedVmcs &) = delete;
   ScopedVmcs &operator= (const ScopedVmcs &) = delete;

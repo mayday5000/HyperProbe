@@ -18,6 +18,7 @@ namespace kstd {
 template <class T> class span {
 public:
   constexpr span () noexcept = default;
+
   constexpr span (T *p, usize n) noexcept : p_ (p), n_ (n) {}
   template <usize N> constexpr span (T (&a)[N]) noexcept : p_ (a), n_ (N) {}
 
@@ -42,8 +43,10 @@ public:
   {
     if (off > n_) return {};
     usize rem = n_ - off;
+
     return span (p_ + off, cnt > rem ? rem : cnt);
   }
+
   constexpr span first (usize cnt) const noexcept { return subspan (0, cnt); }
 
 private:
@@ -63,6 +66,7 @@ template <trivially_copyable V> constexpr bool read_le (bytes b, usize off, V &o
 {
   if (off > b.size () || b.size () - off < sizeof (V)) return false;
   u8 tmp[sizeof (V)];
+
   for (usize i = 0; i < sizeof (V); ++i) tmp[i] = b.data ()[off + i];
   out = bit_cast<V> (tmp);
   return true;

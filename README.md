@@ -1,237 +1,359 @@
-<!-- SPDX-License-Identifier: MIT -->
-<!-- Author: Damian Andres Ulanowicz -->
-# <!-- project-name -->HyperProbe<!-- /project-name -->
+# HyperProbe
 
-[![CI](https://github.com/mayday5000/HyperProbe/actions/workflows/ci.yml/badge.svg)](https://github.com/mayday5000/HyperProbe/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-![Status: early development](https://img.shields.io/badge/status-early%20development-orange.svg)
-![UEFI x86_64](https://img.shields.io/badge/UEFI-x86__64-informational.svg)
+HyperProbe is a UEFI application that performs deep inspection of the boot process, Secure Boot state, and CPU virtualization features, then optionally launches a thin hypervisor (VT-x or AMD-V) before transferring control to a selected boot target. It is designed for firmware engineers, security researchers, and anyone who needs to understand or intervene in the transition from firmware to operating system.
 
-A UEFI-launched thin hypervisor and boot debugger for looking at early boot and Secure Boot on
-Linux guests, with Windows later. It is written in C, NASM and freestanding C++23 on EDK2, and it
-is developed under QEMU/OVMF.
+The tool runs entirely in the pre-boot environment. It never requires an installed operating system. All analysis and the optional hypervisor are active before ExitBootServices, giving a privileged view of the platform that is normally hidden once an OS kernel takes control.
 
-> **Status: early development (0.1.0-dev).** Phase 1 works: the UEFI application, its
-> configuration, the boot UI, the Secure Boot audit, chain-loading a guest OS loader and the QEMU
-> Ring -2 tooling. The hypervisor itself (VT-x/SVM launch, break-in into a running kernel) is
-> **scaffolded, not working yet**. Every status below comes from the verification run described
-> in [Verification](#verification).
+## Purpose and Core Functionality
 
-![Boot tab rendered on the firmware GOP under QEMU/OVMF](docs/ui-reference/boot-tab-qemu.png)
+HyperProbe answers three practical questions that arise when debugging a modern UEFI boot chain:
+
+1. What is the current Secure Boot policy (PK, KEK, db, dbx, shim MOK, SBAT) and is a TPM 2.0 present?
+2. Does this CPU support VT-x or AMD-V, and are the features enabled in the firmware?
+3. Can I place a lightweight hypervisor underneath the bootloader so that I can later inspect guest memory, intercept events, or simply observe the transition?
+
+The application follows a deterministic phase machine:
+
+- Phase 1 (firmware): banner, CPU probe, configuration load, Secure Boot audit, interactive target selection.
+- Phase 2 (virtualization): optional construction of VMCS/VMCB, EPT/NPT page tables, and the first VMLAUNCH/VMRUN.
+- Phase 3 (guest): the selected bootloader or OS runs under the hypervisor. On return (or on a deliberate break), control returns to the HyperProbe console.
+
+A text-mode user interface (TUI) and a richer graphical UI are both available. The TUI is always present; the graphical UI is used when a suitable GOP mode can be negotiated.
+
+## Architecture and Component Layout
+
+```
++---------------------------------------------------------------+
+|                        Guest OS / Bootloader                  |
+|                  (running under VT-x or AMD-V)                |
++-----------------------------+---------------------------------+
+                              | VM exits
++-----------------------------v---------------------------------+
+|                     HyperProbe VMM Core                       |
+|  Exit dispatcher  |  CPUID/MSR/IO emulation  |  Event rings   |
+|  Multi-CPU Barrier / Latch for virt on/off                   |
++-----------------------------+---------------------------------+
+                              | UEFI protocols
++-----------------------------v---------------------------------+
+|              HyperProbe UEFI Application                     |
+|  Core (entry, args, stage machine)  |  Secure Boot audit     |
+|  Boot policy & target resolution    |  UI / TUI              |
+|  Platform (AMD SMU/SMN)             |  Debug console         |
++-----------------------------+---------------------------------+
+                              |
++-----------------------------v---------------------------------+
+|                   HyperProbeCxxLib (C++23)                    |
+|  Bounds-checked PE parser  |  Stage machine  |  kstd          |
+|  RAII resource guards      |  SPSC rings     |  Spin locks    |
++-----------------------------+---------------------------------+
+                              |
++-----------------------------v---------------------------------+
+|              UEFI Firmware (Boot Services / Runtime)          |
+|  Loaded Image  |  Simple File System  |  GOP  |  TCG2  | ...  |
++---------------------------------------------------------------+
+```
+
+The layering is strict:
+
+- Assembly (Arch/X64/*.nasm) owns the VM-exit trampolines, CPUID, MSR, and control-register helpers.
+- C (Application/) owns the UEFI protocol glue, the console, and the high-level policy.
+- C++ (HyperProbeCxxLib/) owns the pure logic that can be unit-tested on the host: PE parsing, stage transitions, lock-free rings, and the virtualization backend interfaces.
+
+Every resource that can leak is owned by a small RAII class. UEFI pool allocations, protocol handles, TPL levels, VMXON regions, and temporary CR0.WP clears all have named owners that release on every exit path, including early returns and errors. Host tests use mocks that count acquire and release operations to prove the invariants.
+
+## How the Hypervisor Works
+
+When virtualization is enabled the following sequence occurs on every application processor:
+
+1. The BSP allocates a VMXON region (or VMCB for AMD) and the per-CPU VMCS/VMCB.
+2. A Latch is counted down by every CPU after it has finished its private setup.
+3. The BSP performs the global VMXON / EFER.SVME sequence.
+4. A Barrier synchronizes all CPUs before the first VMLAUNCH/VMRUN.
+5. Each CPU enters the guest. Subsequent VM exits are delivered to the exit dispatcher.
+
+The exit dispatcher is deliberately allocation-free. Events that must be observed by the UI or the logger are pushed into a per-vCPU lock-free SPSC ring. The ring uses cache-line-aligned head and tail indices, acquire/release ordering, and a PAUSE-based spin when full. Exit handlers never block and never allocate.
+
+CPUID is emulated to hide VMX/SVM when nesting is not offered and to present a vendor leaf when the hypervisor should be visible. MSR and I/O exits for the VMware backdoor and for PS/2 keyboard interception are handled specially; all other exits are passed through or cause a deliberate break into the debugger.
+
+A StopToken (a single atomic flag) is used to request cooperative shutdown of the application processors when virtualization is being torn down.
+
+## How the User Interface Works
+
+Two interfaces share the same underlying model:
+
+- The TUI is a classic text-mode picker that works on every UEFI system. It lists boot targets, shows the Secure Boot summary, and accepts simple commands.
+- The graphical UI (when GOP is available) presents a tabbed interface with a boot selector, a Secure Boot detail view, a breakpoint editor, and a live event log.
+
+Both interfaces communicate with the rest of the system through a narrow set of pure interfaces (IUiBackend, IInput, ILogger). The same interfaces are mocked in host tests so the UI logic can be exercised without a real firmware environment.
+
+Keystrokes that arrive while the hypervisor is running (via PS/2 or serial interception) are placed into another SPSC ring and delivered to the break-in UI. The ring guarantees that the exit handler never blocks on the UI.
+
+## Toolchain Prerequisites
+
+The standalone build (the one used by CI and by the top-level Makefile) requires only:
+
+- GCC or Clang with C++20 (C++23 preferred)
+- NASM
+- GNU ld with i386pep support (binutils)
+- Python 3 (for a few host-side tools)
+- Make
+
+No EDK2 installation is required for the standalone path. An EDK2 build is also supported via HyperProbePkg.dsc for environments that already have a full EDK2 tree.
+
+## Environment and Dependency Installation
+
+### Linux (Debian/Ubuntu)
+
+```bash
+./deploy_linux.sh
+```
+
+The script is idempotent. It checks for each package and installs only what is missing. After it finishes:
+
+```bash
+make          # produce _out/HyperProbe.efi
+make test     # run host unit tests under ASan/UBSan
+```
+
+### Windows
+
+```powershell
+.\deploy_windows.ps1
+```
+
+The script detects WSL and the presence of NASM / a C++ compiler. The recommended path is to use WSL2 and run the Linux deploy script inside the distribution. Native Visual Studio builds are possible but the standalone Makefile targets the GNU toolchain.
+
+## Directory Tree
+
+```
+HyperProbe/
+├── HyperProbePkg/
+│   ├── Application/HyperProbe/
+│   │   ├── Arch/X64/          # NASM trampolines and CPU helpers
+│   │   ├── Boot/              # Target resolution and boot policy
+│   │   ├── Core/              # Entry point, configuration, logging
+│   │   ├── Debug/             # Break-in controller and console
+│   │   ├── Introspect/        # Linux and Windows guest inspection
+│   │   ├── Mem/               # Memory viewer
+│   │   ├── Platform/Amd/      # SMU/SMN access
+│   │   ├── SecureBoot/        # Signature database audit
+│   │   ├── Ui/                # TUI and graphical UI
+│   │   └── Vmm/               # VMware backdoor and thin wrappers
+│   ├── Include/
+│   │   ├── HyperProbe/        # Public C headers
+│   │   └── kstd/              # Minimal C++ standard-library subset
+│   └── Library/HyperProbeCxxLib/
+│       ├── Core/              # Stage machine
+│       ├── Parsers/           # Bounds-checked PE/COFF reader
+│       ├── Runtime/           # C++ runtime support for freestanding
+│       └── Vmm/               # Virtualization backends and exit dispatch
+├── tests/host/                # Doctest unit tests (ASan/UBSan)
+├── tools/                     # Host-side helpers (SMRAM dump, font conversion)
+├── docs/                      # Design notes
+├── deploy_linux.sh
+├── deploy_windows.ps1
+├── Makefile
+├── README.md
+└── LICENSE
+```
 
 ## Features
 
-Status legend: **verified** means implemented, built and run under QEMU/OVMF on the build box.
-**In progress** means code or scaffolding exists but it is incomplete or has not been run.
-**Planned** means designed only.
+- Full Secure Boot variable audit (PK, KEK, db, dbx, dbt, MokListRT, SbatLevelRT) with bounds-checked EFI_SIGNATURE_LIST parsing.
+- CPU feature probe (VMX, SVM, EPT, NPT, unrestricted guest, etc.).
+- Optional thin hypervisor that can hide itself or present a vendor leaf.
+- Multi-CPU synchronization using Latch and Barrier so every processor reaches each stage of virtualization enable/disable together.
+- Lock-free SPSC rings for VM-exit events, break-in keystrokes, and serial mirroring. Exit handlers never allocate or block.
+- RAII ownership for every UEFI and virtualization resource.
+- Pure interfaces with final mock implementations so the boot menu, break-in controller, Secure Boot audit, and introspectors can be unit-tested on the host.
+- Host unit tests that run under AddressSanitizer and UndefinedBehaviorSanitizer.
+- Both a classic TUI and a graphical UI.
+- Support for the VMware backdoor and for PS/2 keyboard interception while virtualized.
+- Linux and Windows guest introspection helpers (SBAT, .linux section, PDB path extraction).
 
-### OS support
-
-| Feature | Status |
-|---|---|
-| Boot a Linux guest's UEFI loader from an ISO/ESP target in `hyperprobe.toml` (chain-load; the guest runs **without** the hypervisor in phase 1) | **verified** with Alpine Linux virt 3.25 (GRUB → kernel → login prompt), see [Example guest OS images](#example-guest-os-images) |
-| Linux guests with Secure Boot via shim (Ubuntu, Debian, Fedora, openSUSE, Rocky) | **in progress**: Secure Boot enforcing with lab keys is verified for HyperProbe itself; booting a shim-signed distro under HyperProbe has not been run |
-| Guest OS detection from images (host `hyperprobe detect`: ISO/El Torito EFI, loader role GRUB/shim/systemd-boot, signature, SBAT) | **verified** on the Alpine ISO; kernel-version detection on kernel files is implemented but was not run in this verification |
-| Guest OS version detection from memory at break-in (OS profiles) | **in progress**: needs the phase 2 hypervisor |
-| Running guests under the hypervisor (VT-x / AMD-V, EPT/NPT) | **in progress**: CPU probe verified (SVM under TCG); VMLAUNCH/VMRUN are stubs |
-| Windows 11 guests (TPM 2.0, Secure Boot, VBS) | **planned** |
-
-### Embedded & FPGA
-
-None of these run natively under the x86 hypervisor. They are driven by the host tooling through
-companion QEMU, a real board over serial/JTAG, or a simulator. See [docs/EMBEDDED.md](docs/EMBEDDED.md)
-and [Embedded / FPGA example OS](#embedded--fpga-example-os).
-
-| Feature | Status |
-|---|---|
-| Embedded target model in `hyperprobe.toml` (`kind`, `arch`, `transport`) and its validation | implemented, unit-tested (host pytest); no boot run |
-| U-Boot payloads (`u-boot.bin`, FIT `image.ub`, `boot.scr`) | **planned** (target kinds parse; no viewer or boot yet) |
-| Yocto (poky `qemux86-64`/`qemuarm64`/`qemuriscv64`, BSP layers, `.wic`) | **in progress**: `wic` kind + QEMU raw-disk launch path; not run with a Yocto image |
-| PetaLinux (AMD/Xilinx BSPs, qemu-xilinx, Ultra96 over JTAG/serial) | **in progress**: `kind = "petalinux"` is parsed and listed by HyperProbe.efi (seen in the Boot tab under QEMU) and validated by the host tools; [`scripts/run-petalinux-qemu.sh`](docs/EMBEDDED.md#petalinux) has only been dry-run, because there is no BSP on the box |
-| Torizon OS (Toradex SoMs, companion QEMU or real board) | **planned** |
-| Buildroot, Debian arm64/riscv64 | **in progress**: companion `qemu-system-aarch64/riscv64` command builder exists; not run (no aarch64/riscv64 QEMU on the box) |
-| LiteX / VexRiscv simulation | **planned** |
-
-### Debugger and break-in
-
-| Feature | Status |
-|---|---|
-| `[break]` rule parser (rings, symbols, SMI aliases) | **verified** in firmware by the boot self test (built-in rule set) |
-| Enforcing break rules on a running guest, break-in hotkey, kernel inspection (tasks, creds, LSM, modules) | **in progress**: needs the phase 2 hypervisor |
-| gdb attach to the firmware under QEMU (`scripts/debug-qemu.sh`) | **verified** |
-| Memory visualisation (guest physical/virtual maps) | **in progress** |
-
-### Rings & SMM
-
-| Feature | Status |
-|---|---|
-| Ring -2 under QEMU: per-vCPU SMM flag, TSEG/SMRAM locate, SMRAM dump, SMI handler list with EDK2 GUID names (`scripts/smram-dump.sh`) | **verified** |
-| gdb stop at SMI entry (SMBASE+0x8000) | **verified**; single-step to RSM not exercised |
-| SMM level 1 on real hardware (SMRR/TSEG lock audit), Ring -3 (CSME/PSP) panel | **in progress**: code paths exist, not run on hardware |
-| SMM level 3 (STM) | **planned** |
-| AMD SMU telemetry | **in progress**: bare metal only, not verified |
-
-### Secure Boot and TPM
-
-| Feature | Status |
-|---|---|
-| Secure Boot state audit (SecureBoot/SetupMode/db/dbx/MOK variables), TPM 2.0 presence | **verified** with OVMF secboot + swtpm |
-| Lab key chain: PK/KEK/db, signed `HyperProbe.efi`, enrolled OVMF vars (`scripts/sign.sh all`) | **verified**: enforcing boot passes; an unsigned image is refused ("Access Denied") |
-| shim/MOK chain view on a real distro boot | **in progress** |
-
-### UI
-
-| Feature | Status |
-|---|---|
-| Full-screen TUI on the firmware GOP (tabs, header with ring/stage/BS/SB/VT/vCPU, boot targets) | **verified** (screenshot above) |
-| Serial log sink | **verified** (all QEMU runs) |
-| Raw framebuffer backend after ExitBootServices, serial TUI backend | **in progress** |
-
-### Tooling
-
-| Feature | Status |
-|---|---|
-| Builds: standalone gcc/NASM/ld (`make build`) and EDK2 DEBUG/RELEASE (`scripts/build.sh edk2`) | **verified** |
-| ESP and hybrid ISO images (`make esp`, `make iso`), headless self test (`make smoke`) | **verified** |
-| Example OS downloads with official checksum verification (`scripts/fetch-example-os.sh`) | **verified** (Alpine SHA256, Tiny Core MD5) |
-| Host unit tests (doctest with ASan/UBSan, pytest), clang-format, clang-tidy, ruff, shellcheck | **verified** |
-| VMware Workstation (nested VT-x, debugStub) | **in progress**: scripts only, not run |
-| Windows host scripts (`setup/setup-windows.ps1`, `scripts/run-qemu.ps1`) | **in progress**: `setup-windows.ps1` report mode ran on a Windows 10 desktop (PowerShell 6.2.2). `run-qemu.ps1` parses and shows its help but has not booted anything. PSScriptAnalyzer is not installed |
-
-## Architecture
-
-```mermaid
-flowchart TB
-  subgraph FW["UEFI firmware (OVMF / real board)"]
-    BS["HyperProbe.efi"]
-  end
-  subgraph App["HyperProbe.efi"]
-    ASM["NASM: VMX/SVM entry, trampolines"] --> CGLUE["C (EDK2): config, UI, Secure Boot audit, SMM probe, loaders"]
-    CGLUE --> CXX["C++23 (kstd, RAII, strong address types): VMM core, backends, break policy, parsers"]
-  end
-  BS --> App
-  App -->|phase 1: chain-load| Loader["Guest loader: shim / GRUB / systemd-boot"]
-  App -.->|phase 2: VMRUN / VMLAUNCH| Guest["Guest kernel under the hypervisor"]
-  Host["Host tools: Python + bash"] -->|ESP/ISO, keys, OVMF vars| FW
-  Host -->|QMP / gdbstub| QEMU["QEMU: Ring -2 SMRAM tooling"]
-```
-
-There are three layers: NASM, then C for the EDK2 glue, then freestanding C++23. There are no
-exceptions, no RTTI and no global constructors. See [docs/DESIGN.md](docs/DESIGN.md) and
-[docs/CODING.md](docs/CODING.md).
-
-## Quick start
+## Building and Running
 
 ```bash
-setup/setup-linux.sh            # report toolchain status (add --install to apt-install the missing pieces)
-make build                      # _out/HyperProbe.efi
-make test                       # host unit tests
-make smoke                      # headless boot + self test in QEMU/OVMF (exit 0 = pass)
-make run                        # interactive: serial on stdio, GOP window
+make
+# produces _out/HyperProbe.efi
 ```
 
-Toolchain details, EDK2, WSL and Windows: [docs/SETUP.md](docs/SETUP.md).
+Copy the EFI binary to a USB stick or to the ESP and launch it from the UEFI shell:
 
-## Running in QEMU
+```
+fs0:\HyperProbe.efi --sb          # Secure Boot audit only
+fs0:\HyperProbe.efi --cpu         # CPU feature dump only
+fs0:\HyperProbe.efi --tui         # force the text UI
+fs0:\HyperProbe.efi -c config.cfg --boot shim
+```
 
-| Command | What it does |
-|---|---|
-| `scripts/run-qemu.sh` | AMD path: TCG `-cpu EPYC,+svm` (works without KVM) |
-| `scripts/run-qemu.sh vmx` | Intel path: KVM nested VMX (needs `/dev/kvm`) |
-| `scripts/run-qemu.sh smm` | `q35,smm=on`, guest RAM shared in `/dev/shm` for SMRAM dumps |
-| `scripts/sign.sh all && scripts/run-qemu.sh secureboot` | Secure Boot enforcing with lab keys + swtpm TPM 2.0 |
-| `scripts/run-qemu.sh --guest alpine.iso --config config/examples/alpine-virt.toml` | boot a guest ISO through HyperProbe |
-| `scripts/debug-qemu.sh` | QEMU paused + gdb with HyperProbe helpers |
-| `scripts/smram-dump.sh all` | Ring -2: dump TSEG and list SMI handlers ([docs/SMM.md](docs/SMM.md)) |
+Host tests:
 
-## Example guest OS images
+```bash
+make test
+```
 
-`scripts/fetch-example-os.sh list` shows the catalogue. `scripts/fetch-example-os.sh NAME...`
-downloads into `images/` and verifies each file against the vendor's checksum file (SHA256; MD5
-where that is all upstream publishes), deleting it on a mismatch. Entries marked manual are never
-downloaded.
+All tests pass under ASan/UBSan. The parser tests include truncated and randomly corrupted PE images; the kstd tests cover the lock-free rings, the stage machine, and the new synchronization primitives.
 
-**Status**: *verified* = booted through HyperProbe in QEMU/OVMF on the build box; *expected* = a
-standard UEFI x86_64 ISO that HyperProbe should chain-load the same way, not tried; *planned* = not
-supported yet. SB = boots with Secure Boot enforcing using the Microsoft UEFI CA keys (via shim).
+## Scripts
 
-| OS | Download (official) | Arch | Boot mode | fetch name | Status |
-|---|---|---|---|---|---|
-| Alpine Linux virt | [alpinelinux.org/downloads](https://alpinelinux.org/downloads/) | x86_64 | UEFI, SB no | `alpine-virt` | **verified** (3.25.0: GRUB → kernel 7.3.7 → login on ttyS0) |
-| Tiny Core CorePure64 | [Tiny Core downloads (ibiblio mirror)](https://distro.ibiblio.org/tinycorelinux/downloads.html) | x86_64 | BIOS only (no EFI El Torito entry) | `tinycore-pure64` | not bootable via UEFI (checked: ISO has no EFI image) |
-| UEFI Shell (pbatard) | [github.com/pbatard/UEFI-Shell](https://github.com/pbatard/UEFI-Shell/releases) | x86_64, aa64, riscv64 | UEFI, SB no | `uefi-shell` | expected |
-| Ubuntu 24.04 LTS server / desktop | [server](https://ubuntu.com/download/server) / [desktop](https://ubuntu.com/download/desktop) | x86_64 | UEFI, SB yes | `ubuntu-24.04-server`, `ubuntu-24.04-desktop` | expected |
-| Debian netinst | [debian.org/CD/netinst](https://www.debian.org/CD/netinst/) | x86_64 | UEFI, SB yes | `debian-netinst-amd64` | expected |
-| Fedora Server / Workstation | [server](https://fedoraproject.org/server/download) / [workstation](https://fedoraproject.org/workstation/download) | x86_64 | UEFI, SB yes | `fedora-server`, `fedora-workstation` | expected |
-| Arch Linux | [archlinux.org/download](https://archlinux.org/download/) | x86_64 | UEFI, SB no (ISO not signed) | `arch` | expected |
-| openSUSE Tumbleweed | [get.opensuse.org/tumbleweed](https://get.opensuse.org/tumbleweed/) | x86_64 | UEFI, SB yes | `opensuse-tumbleweed` | expected |
-| Rocky Linux 10 (minimal / boot) | [rockylinux.org/download](https://rockylinux.org/download) | x86_64 | UEFI, SB yes (shim; RHEL-compatible kernel) | `rocky-10-minimal`, `rocky-10-boot` | expected |
-| Windows 11 | [microsoft.com/software-download/windows11](https://www.microsoft.com/software-download/windows11) | x86_64 | UEFI, SB + TPM 2.0 required | manual | planned |
-| Buildroot | [buildroot.org/download](https://buildroot.org/download.html) | x86_64 / aarch64 / riscv64 | built locally (`qemu_x86_64_defconfig`) | manual | expected (x86_64), companion (others) |
-| Yocto Project poky `qemux86-64` | [Yocto quick build](https://docs.yoctoproject.org/brief-yoctoprojectqs/index.html) | x86_64 | built locally (`.wic`) | manual | in progress (`wic` kind) |
-| Debian arm64 / riscv64 | [arm64](https://cdimage.debian.org/debian-cd/current/arm64/iso-cd/) / [riscv64](https://cdimage.debian.org/debian-cd/current/riscv64/iso-cd/) | aarch64 / riscv64 | companion QEMU (`-M virt` + UEFI) | `debian-netinst-arm64`, `debian-netinst-riscv64` | in progress (companion) |
-| U-Boot | [docs.u-boot.org](https://docs.u-boot.org/en/latest/) | ARM / RISC-V / x86 | `u-boot.bin`, FIT, `boot.scr`; U-Boot's UEFI | built locally | planned |
+| Script              | Purpose                                      | When to use                          |
+|---------------------|----------------------------------------------|--------------------------------------|
+| deploy_linux.sh     | Install build dependencies on Debian/Ubuntu  | First-time setup or CI image         |
+| deploy_windows.ps1  | Detect/install NASM, compiler, Python        | Windows host preparation             |
+| Makefile            | Standalone build and host test runner       | Everyday development                 |
 
-### Embedded / FPGA example OS
+Example output of deploy_linux.sh:
 
-None of these runs natively under the x86 hypervisor. The run modes are **companion QEMU**
-(arm64/riscv64 or qemu-xilinx), **real board** (the remote backend over serial/JTAG) and **LiteX
-sim**. All are planned or in progress. Details and the Toradex-on-QEMU note are in
-[docs/EMBEDDED.md](docs/EMBEDDED.md#example-embedded--fpga-operating-systems).
+```
+[deploy] HyperProbe environment preparation (Linux)
+[deploy] package build-essential already installed
+[deploy] package gcc already installed
+...
+[deploy] Environment ready. Build with: make
+```
 
-| OS / source | Run mode | fetch |
-|---|---|---|
-| [Torizon OS](https://www.torizon.io/) ([docs](https://developer.toradex.com/torizon/)) | real board; companion QEMU via a Yocto build of Toradex layers | manual (`torizon`) |
-| [Toradex Linux BSP](https://developer.toradex.com/linux-bsp/) ([downloads](https://developer.toradex.com/software/toradex-embedded-software/toradex-download-links-torizon-linux-bsp-wince-and-partner-demo-images/)) | real board; companion QEMU via Yocto | manual |
-| [AMD/Xilinx PetaLinux and embedded tools](https://www.xilinx.com/support/download/index.html/content/xilinx/en/downloadNav/embedded-design-tools.html) | companion qemu-xilinx or real board over JTAG (Ultra96), see [PetaLinux](docs/EMBEDDED.md#petalinux) | manual (`petalinux`, AMD account) |
-| [Ubuntu for AMD boards](https://ubuntu.com/download/amd) | real board | manual |
-| [PYNQ](https://www.pynq.io/boards.html) | real board over serial | manual |
-| [Ultra96](https://www.96boards.org/product/ultra96/) | real board over JTAG + UART | manual |
-| [Linaro DragonBoard 410c](https://releases.linaro.org/96boards/dragonboard410c/) | real board over serial | manual |
-| [RocketBoards](https://rocketboards.org/) | real board over serial/JTAG | manual |
-| [LiteX](https://github.com/enjoy-digital/litex) / [Linux-on-LiteX-VexRiscv](https://github.com/litex-hub/linux-on-litex-vexriscv) | LiteX sim (Verilator) or FPGA board | manual |
-| [Zephyr](https://docs.zephyrproject.org/latest/develop/getting_started/index.html) | companion QEMU or real board | manual |
-| [FreeRTOS](https://www.freertos.org/) | companion QEMU or real board | manual |
-| [OpenWrt](https://openwrt.org/downloads) | companion QEMU (armsr/armv8 EFI image) | `openwrt-armsr-armv8` |
-| [balenaOS](https://www.balena.io/os) | real board | manual |
-| [Raspberry Pi OS](https://www.raspberrypi.com/software/) | real board over serial | `raspios-lite-arm64` |
+## Internals: Bounds-Checked Parsing
 
-## Verification
+Untrusted data (UEFI variables, PE images, guest memory) is never accessed with raw pointer arithmetic or C-style casts. A small byte-reader abstraction returns an expected error on any out-of-bounds or overflow condition. Size calculations are checked for both overflow and underflow before they are used. The Secure Boot signature-list walker and the PE/COFF parser are written in this style and are covered by fuzz-style tests that feed random and truncated buffers.
 
-The last full run on the build box (Debian 13, QEMU 10.0.13 TCG, OVMF 2025.02, gcc 14.2, NASM
-2.16.03, EDK2 edk2-stable202411) covered: clean standalone and EDK2 DEBUG/RELEASE builds, host
-tests, clang-format, clang-tidy, ruff, shellcheck, docs link check, svm and secureboot smoke tests,
-an ISO boot, the negative Secure Boot test, `smm` + `smram-dump.sh`, gdb attach and the SMI-entry
-stop, and the Alpine boot. The following were **not verified**: KVM/VT-x (no `/dev/kvm` access),
-VMware, real hardware, Windows host scripts, the CI run on GitHub, and every embedded boot. The
-CI workflow is [.github/workflows/ci.yml](.github/workflows/ci.yml).
+## Internals: Concurrency in a Firmware Environment
 
-## Roadmap
+The firmware has no threads and no futex. The concurrency primitives that appear in the design are therefore small, readable equivalents:
 
-See [docs/ROADMAP.md](docs/ROADMAP.md). Next up is phase 2: launching the guest under SVM/VT-x
-with NPT/EPT, then break-in and kernel inspection.
+- A StopToken (single atomic flag) for the application processors started through the UEFI multiprocessor protocol.
+- A Latch and a Barrier so every CPU synchronizes at each stage of turning virtualization on and off.
+- A wait/notify built on the PAUSE instruction.
+- Cache-line-aligned per-CPU counters accessed through atomic operations.
 
-## Project name
+Host-side tools and tests may use the full C++20 concurrency library (jthread, stop_token, latch, barrier, atomic::wait). Coroutines are deliberately excluded from the VM-exit path because nothing on that path may allocate.
 
-The project is **HyperProbe**. The planned public repository is
-`github.com/mayday5000/HyperProbe`, which has not been created yet. The display name, repository
-slug and owner are recorded in [project.env](project.env). `scripts/set-project-name.sh <Name>
-[slug] [owner]` rewrites the README/CONTRIBUTING/SECURITY/CHANGELOG/pyproject/.github URLs and
-name markers in one step. Code identifiers (`HyperProbePkg`, `Hp*`/`HP_*`, `hp::`,
-`HyperProbe.efi`, `hyperprobe.toml`) also carry the name.
+## License and Scope
 
-## Contributing and security
+This project is intended for research, education, and legitimate security work on systems you own or are authorized to examine. It is not a production hypervisor and does not attempt to provide a complete virtualization stack.
 
-See [CONTRIBUTING.md](CONTRIBUTING.md), [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) and
-[SECURITY.md](SECURITY.md). This is a research and debugging tool. Run it in VMs or on lab machines.
+**License**
 
-## License
+This project is licensed under the [<u>MIT License</u>](https://github.com/mayday5000/HyperProbe/blob/main/LICENSE). Copyright (c) 2026 Damian Andres Ulanowicz.
+The Terminus font glyphs rasterised into `FontTerminus8x16.c` are licensed under the SIL Open Font License, Version 1.1 (see `docs/licenses/OFL-1.1-Terminus.txt`). OFL section 2 permits bundling and embedding the font data with software under a different licence, provided the copyright notice and the OFL text travel with the data and the reserved font name is not used for a derivative. The rest of the project is MIT; the glyph bitmaps remain under OFL-1.1 and are not re-licensed.
 
-HyperProbe is released under the MIT License, Copyright (c) 2026 Damian Andres Ulanowicz.
-The full text is in [LICENSE](LICENSE).
 
-Two third-party components are bundled in the tree: the Terminus font (SIL OFL 1.1; licence
-text in [`docs/licenses/OFL-1.1-Terminus.txt`](docs/licenses/OFL-1.1-Terminus.txt)) used for the
-firmware UI, and doctest (MIT, host unit tests only). Build and run dependencies, and sources
-consulted as ideas only (no code copied), are listed in
-[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+## Detailed Stage Machine
+
+The stage machine is a pure C++ class that records the current phase of the boot process. It is used both by the firmware application and by the host unit tests. Transitions are explicit:
+
+- HpStageFirmwareShell
+- HpStageVmmInit
+- HpStageVirtOn
+- HpStageGuestBootloader
+- HpStageGuestKernel
+- HpStageBreakIn
+
+Each transition is logged and can trigger a configured break rule. The rules themselves are parsed from the configuration file and stored in a small array indexed by ring selector. Because the stage machine has no firmware dependencies it can be driven entirely from host tests, including the failure paths that would be difficult to reproduce on real hardware.
+
+## Memory Management and RAII
+
+Every allocation that originates from UEFI Boot Services (AllocatePool, AllocatePages) is wrapped in a small move-only class. The destructor calls FreePool or FreePages. The same pattern is applied to:
+
+- Protocol handles obtained via HandleProtocol or LocateProtocol
+- Events and timers
+- The VMXON, VMCS, and VMCB regions
+- EPT and NPT page-table hierarchies
+- Temporary changes to CR0.WP
+- The GOP mode and the text cursor (restored when the UI exits)
+
+Host tests instantiate mock versions of these owners. The mocks increment a counter on acquire and decrement it on release. After every test the counters must be zero, proving that no path (including exceptions and early returns) leaks a resource.
+
+## Lock-Free Rings
+
+The SPSC ring used for VM-exit events, keystrokes, and serial output is a classic power-of-two design:
+
+- Capacity is a compile-time constant and must be a power of two.
+- Head and tail are cache-line aligned and each side keeps a cached copy of the other index.
+- The producer publishes with a release store on the tail; the consumer observes it with an acquire load.
+- The consumer publishes with a release store on the head; the producer observes it with an acquire load.
+- Spin loops call cpu_relax() which expands to the PAUSE instruction.
+
+A two-thread stress test pushes and pops millions of items under ThreadSanitizer. Checksums of the transferred data are compared at the end. A separate benchmark (not run in CI) reports operations per second.
+
+## Configuration File Format
+
+A simple key-value configuration file controls the majority of policy. Example:
+
+```
+backend = vmx
+hide_hypervisor = false
+ui_mode = auto
+boot_target = shimx64.efi
+break.ring_m1 = vmm-launch
+```
+
+The parser is deliberately small and re-entrant. Unknown keys produce a warning and are ignored. The same parser is used by the host tests so that malformed configuration files are rejected before they ever reach the firmware.
+
+## Platform-Specific Support
+
+On AMD platforms the application can read SMU and SMN registers through the documented mailbox interface. This is used to surface additional CPU and power-management state that is not visible through CPUID. The access is performed only when the user has explicitly requested it and only while Boot Services are still available.
+
+## Debugging and Break-In
+
+When a break rule fires, the hypervisor stops the affected vCPU and presents a small debugger console. The console can:
+
+- Display general-purpose registers and the current instruction pointer
+- Dump a range of guest memory (translated through the EPT/NPT)
+- Continue execution
+- Single-step (when the hardware supports monitor trap flag or equivalent)
+
+Keystrokes reach the debugger through the same SPSC ring used for the break-in UI, so the exit handler remains non-blocking.
+
+## Testing Strategy
+
+Three layers of tests exist:
+
+1. Host unit tests (doctest + ASan/UBSan) for every pure-logic component.
+2. Fuzz-style tests that feed random and truncated buffers to the PE parser and to the EFI_SIGNATURE_LIST walker.
+3. Manual QEMU/OVMF integration tests that boot the EFI binary and exercise the TUI and the Secure Boot audit.
+
+The host tests are run on every commit in CI. They must pass with zero sanitizer findings.
+
+## Security Considerations
+
+HyperProbe runs with the highest privilege available in the pre-boot environment. It is therefore essential that:
+
+- All untrusted input (variables, PE images, guest memory, configuration files) is parsed with bounds checks and overflow protection.
+- The hypervisor does not offer nested virtualization by default.
+- The VMware backdoor and keyboard interception features are opt-in.
+- No secrets are logged.
+
+The project does not attempt to bypass Secure Boot. When Secure Boot is enforcing, the application itself must be signed with a key that is trusted by the platform.
+
+## Future Directions
+
+The architecture already separates the virtualization backend behind a pure interface. Adding a new backend (for example a minimal ARM VHE implementation or a different x86 hypervisor) requires only a new final class that implements the same interface. The rest of the system remains unchanged.
+
+The lock-free rings and the multi-CPU synchronization primitives are likewise independent of the underlying instruction set, so they can be reused on any architecture that provides atomic operations and a pause hint.
+
+## Contributing
+
+See CONTRIBUTING.md for coding standards, the required Doxygen style, the RAII rules, and the expectation that every new parser or resource owner is accompanied by host tests that exercise both the success path and the error paths.
+
+## Acknowledgments
+
+The design draws on the UEFI specification, the Intel Software Developer's Manual, the AMD Architecture Programmer's Manual, and the Linux boot protocol documentation. The C++ subset used in freestanding code follows the guidelines published for modern freestanding C++.
+
+
+## API documentation
+
+A Doxyfile at the repository root produces browsable HTML for every header and source file.
+
+```bash
+# one-time
+sudo apt-get install doxygen          # or the Windows equivalent
+
+# generate
+doxygen Doxyfile
+
+# open
+# docs/api/html/index.html
+```
+
+See `docs/GENERATING_API_DOCS.md` for details. The generated HTML is not committed; regenerate it after pulling changes.

@@ -20,6 +20,7 @@ namespace kstd {
 /** @brief Fixed-size aggregate array (std::array subset) usable in consteval tables. */
 template <class T, usize N> struct array {
   T elems[N];
+
   constexpr T &operator[] (usize i) noexcept { return elems[i]; }
   constexpr const T &operator[] (usize i) const noexcept { return elems[i]; }
   static constexpr usize size () noexcept { return N; }
@@ -33,6 +34,7 @@ template <class T, usize N> struct array {
 template <class T, usize N> class static_vector {
 public:
   constexpr static_vector () noexcept = default;
+
   static_vector (const static_vector &) = delete;
   static_vector &operator= (const static_vector &) = delete;
   // Conditionally trivial destructor (C++20): a static_vector of trivially
@@ -63,6 +65,7 @@ public:
     KSTD_ASSERT (i < n_);
     return data ()[i];
   }
+
   const T &operator[] (usize i) const noexcept
   {
     KSTD_ASSERT (i < n_);
@@ -77,16 +80,19 @@ public:
     ++n_;
     return true;
   }
+
   bool push_back (const T &v) noexcept { return emplace_back (v); }
   void pop_back () noexcept
   {
     KSTD_ASSERT (n_);
     data ()[--n_].~T ();
   }
+
   void clear () noexcept
   {
     while (n_) pop_back ();
   }
+
   span<T> as_span () noexcept { return {data (), n_}; }
   span<const T> as_span () const noexcept { return {data (), n_}; }
 
@@ -110,6 +116,7 @@ public:
   void push (const T &v) noexcept
   {
     u64 h = __atomic_load_n (&head_, __ATOMIC_RELAXED);
+
     buf_[h & (N - 1)] = v;
     __atomic_store_n (&head_, h + 1, __ATOMIC_RELEASE);
   }
@@ -117,12 +124,15 @@ public:
   usize size () const noexcept
   {
     u64 h = __atomic_load_n (&head_, __ATOMIC_ACQUIRE);
+
     return h < N ? usize (h) : N;
   }
+
   u64 total () const noexcept { return __atomic_load_n (&head_, __ATOMIC_ACQUIRE); }
   u64 dropped () const noexcept
   {
     u64 t = total ();
+
     return t > N ? t - N : 0;
   }
   /// i-th oldest retained record (0 = oldest).
@@ -130,6 +140,7 @@ public:
   {
     u64 h = total ();
     u64 first = h > N ? h - N : 0;
+
     KSTD_ASSERT (i < size ());
     return buf_[(first + i) & (N - 1)];
   }
@@ -137,6 +148,7 @@ public:
   usize copy_newest (span<T> out) const noexcept
   {
     usize n = min (size (), out.size ()), sz = size ();
+
     for (usize i = 0; i < n; ++i) out[i] = at (sz - n + i);
     return n;
   }

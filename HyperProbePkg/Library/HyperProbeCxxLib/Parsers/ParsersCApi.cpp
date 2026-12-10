@@ -1,62 +1,110 @@
 /**
  * @file    ParsersCApi.cpp
- * @brief   C ABI for the C++ parsers (HyperProbe/Parsers.h). Kept separate from
- *          PeImage.cpp so the parser itself builds on the host without the
- *          UEFI headers (tests/host/test_parsers.cpp).
+ * @brief   C ABI wrapper for the C++ PE/COFF parser.
  *
- * Module:  HyperProbeCxxLib/Parsers
+ * Provides the functions declared in HyperProbe/Parsers.h so that the rest
+ * of the UEFI application can call the bounds-checked C++ parser without
+ * depending on C++ types. The implementation itself lives in PeImage.cpp
+ * and is host-testable.
+ *
+ * Spec: Microsoft PE/COFF specification rev 12.0.
+ *
  * SPDX-License-Identifier: MIT
- * Author:  Damian Andres Ulanowicz
+ * Author: Damian Andres Ulanowicz
  */
+
 #include "PeImage.hpp"
 
 #include <HyperProbe/Parsers.h>
 
 extern "C" {
 
-CONST CHAR8 *HpPeMachineName (UINT16 Machine)
+/**
+ * @brief Return a short human-readable name for a PE machine type.
+ *
+ * @param machine  The Machine field from the COFF header.
+ * @return Static string ("x64", "arm64", "rv64", "ia32", or "?").
+ */
+CONST CHAR8 *HpPeMachineName(UINT16 machine)
 {
-  switch (Machine) {
-    case 0x8664: return "x64";
-    case 0xAA64: return "arm64";
-    case 0x5064: return "rv64";
-    case 0x014C: return "ia32";
-    default: return "?";
-  }
+    switch (machine) {
+        case 0x8664: return "x64";
+        case 0xAA64: return "arm64";
+        case 0x5064: return "rv64";
+        case 0x014C: return "ia32";
+        default:     return "?";
+    }
 }
 
-BOOLEAN HpPeInspect (CONST VOID *Buf, UINTN Len, HP_PE_INFO *Out)
+/**
+ * @brief Inspect a PE image and fill a summary structure.
+ *
+ * All parsing is performed by the bounds-checked C++ Image class.
+ * On any failure (truncated image, invalid headers, etc.) the function
+ * returns FALSE and leaves *out unmodified.
+ *
+ * @param buf   Pointer to the raw image bytes (may be a file or a loaded image).
+ * @param len   Length of the buffer in bytes.
+ * @param out   Output summary (must not be NULL).
+ * @return TRUE on success, FALSE on invalid input or parse failure.
+ */
+BOOLEAN HpPeInspect(CONST VOID *buf, UINTN len, HP_PE_INFO *out)
 {
-  if (!Buf || !Out) return FALSE;
-  auto r = hp::pe::Image::parse (kstd::bytes (static_cast<const kstd::u8 *> (Buf), Len));
-  if (!r) return FALSE;
-  const hp::pe::Image &img = r.value ();
-  *Out = HP_PE_INFO{};
-  Out->Machine = img.machine ();
-  Out->Subsystem = img.subsystem ();
-  Out->Pe32Plus = img.pe32plus ();
-  Out->Signed = img.has_security_dir ();
-  Out->EntryRva = img.entry_rva ();
-  Out->SizeOfImage = img.size_of_image ();
-  Out->NumberOfSections = img.section_count ();
-  bool linux_section = false, sbat = false;
-  img.visit_sections ([&] (const hp::pe::Section &s) {
-    kstd::string_view n (s.name);
-    linux_section |= n == ".linux";
-    sbat |= n == ".sbat";
-    return true;
-  });
-  Out->LinuxEfiStub = img.linux_hdrs () || linux_section;
-  Out->HasSbat = sbat;
-  kstd::string_view pdb = img.pdb_path ();
-  const kstd::usize slash = [&] {
-    kstd::usize k = 0;
-    for (kstd::usize i = 0; i < pdb.size (); ++i)
-      if (pdb[i] == '/' || pdb[i] == '\\') k = i + 1;
-    return k;
-  }();
-  kstd::copy_to (Out->PdbName, pdb.substr (slash));
-  return TRUE;
+    if (buf == nullptr || out == nullptr || len == 0) {
+        return FALSE;
+    }
+
+    const kstd::bytes view(static_cast<const kstd::u8 *>(buf), len);
+    auto result = hp::pe::Image::parse(view);
+
+    if (!result) {
+        return FALSE;
+    }
+
+    const hp::pe::Image &image = result.value();
+
+    *out = HP_PE_INFO{};
+    out->Machine          = image.machine();
+    out->Subsystem        = image.subsystem();
+    out->Pe32Plus         = image.pe32plus();
+    out->Signed           = image.has_security_dir();
+    out->EntryRva         = image.entry_rva();
+    out->SizeOfImage      = image.size_of_image();
+    out->NumberOfSections = image.section_count();
+
+    bool hasLinuxSection = false;
+    bool hasSbat         = false;
+
+    image.visit_sections([&](const hp::pe::Section &section) {
+        const kstd::string_view name(section.name);
+
+        if (name == ".linux") {
+            hasLinuxSection = true;
+        }
+
+        if (name == ".sbat") {
+            hasSbat = true;
+        }
+
+        return true; /* continue visiting */
+    });
+
+    out->LinuxEfiStub = image.linux_hdrs() || hasLinuxSection;
+    out->HasSbat      = hasSbat;
+
+    /* Extract the leaf name of the PDB path (after the last slash or backslash). */
+    const kstd::string_view pdb = image.pdb_path();
+    kstd::usize slash = 0;
+
+    for (kstd::usize i = 0; i < pdb.size(); ++i) {
+        if (pdb[i] == '/' || pdb[i] == '\\') {
+            slash = i + 1;
+        }
+    }
+
+    kstd::copy_to(out->PdbName, pdb.substr(slash));
+
+    return TRUE;
 }
 
-} // extern "C"
+} /* extern "C" */

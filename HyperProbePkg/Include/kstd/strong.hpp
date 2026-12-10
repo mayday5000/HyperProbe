@@ -20,6 +20,7 @@ namespace kstd {
 template <class Tag> class address {
 public:
   constexpr address () noexcept = default;
+
   constexpr explicit address (u64 v) noexcept : v_ (v) {}
   constexpr u64 raw () const noexcept { return v_; }
 
@@ -51,6 +52,7 @@ struct gpa_tag {};
 struct gva_tag {};
 struct hpa_tag {};
 struct hva_tag {};
+
 using Gpa = address<gpa_tag>; ///< guest-physical (input to EPT/NPT)
 using Gva = address<gva_tag>; ///< guest-virtual (input to the guest's CR3 walk)
 using Hpa = address<hpa_tag>; ///< host-physical (EPT/NPT output, VMCS pointers)
@@ -61,10 +63,12 @@ constexpr Hva to_hva_identity (Hpa p) noexcept
 {
   return Hva (p.raw ());
 }
+
 constexpr Hpa to_hpa_identity (Hva v) noexcept
 {
   return Hpa (v.raw ());
 }
+
 template <class T> T *as_ptr (Hva v) noexcept
 {
   return reinterpret_cast<T *> (static_cast<uptr> (v.raw ()));

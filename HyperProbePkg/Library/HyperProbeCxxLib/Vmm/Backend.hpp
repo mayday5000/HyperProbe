@@ -76,6 +76,7 @@ struct Event {
  */
 struct Vcpu {
   u32 index = 0;
+
   void *arch = nullptr;    ///< VMCS (VMX) or Vmcb* (SVM), page-aligned
   HP_GPRS *gprs = nullptr; ///< save area written by the asm stub
   HP_GUEST_STATE cached{}; ///< lazily read guest state
@@ -150,6 +151,7 @@ private:
 class ExitObserver {
 public:
   virtual void on_exit (const Vcpu &v, const HP_EXIT_INFO &e) noexcept = 0;
+
   virtual void on_break (const Vcpu &v, const char *why) noexcept
   {
     (void)v;

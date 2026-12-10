@@ -39,6 +39,7 @@ struct ControlArea {
   u32 intercept_misc2;      ///< 010h: VMRUN(0), VMMCALL(1), ... XSETBV(13)
   u32 intercept_misc3;      ///< 014h
   u8 reserved1[0x03C - 0x018];
+
   u16 pause_filter_threshold; ///< 03Ch
   u16 pause_filter_count;     ///< 03Eh
   u64 iopm_base_pa;           ///< 040h: 12 KiB I/O permission map
@@ -47,6 +48,7 @@ struct ControlArea {
   u32 guest_asid;             ///< 058h: must be non-zero
   u8 tlb_control;             ///< 05Ch: 1 flush all, 3 flush this ASID, 7 non-global
   u8 reserved2[3];
+
   u64 vintr;                ///< 060h
   u64 interrupt_shadow;     ///< 068h
   u64 exit_code;            ///< 070h
@@ -70,18 +72,23 @@ struct ControlArea {
 struct StateSaveArea {
   Segment es, cs, ss, ds, fs, gs, gdtr, ldtr, idtr, tr; ///< 400h-49Fh
   u8 reserved1[0x4CB - 0x4A0];
+
   u8 cpl; ///< 4CBh
   u32 reserved2;
+
   u64 efer; ///< 4D0h
   u8 reserved3[0x548 - 0x4D8];
+
   u64 cr4, cr3, cr0, dr7, dr6, rflags, rip; ///< 548h-57Fh
   u8 reserved4[0x5D8 - 0x580];
+
   u64 rsp;                                          ///< 5D8h
   u64 s_cet, ssp, isst_addr;                        ///< 5E0h-5F7h
   u64 rax;                                          ///< 5F8h
   u64 star, lstar, cstar, sfmask, kernel_gs_base;   ///< 600h-627h
   u64 sysenter_cs, sysenter_esp, sysenter_eip, cr2; ///< 628h-647h
   u8 reserved5[0x668 - 0x648];
+
   u64 g_pat; ///< 668h: guest PAT when NP is on
   u8 reserved6[0x1000 - 0x670];
 };

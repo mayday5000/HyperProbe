@@ -6,8 +6,8 @@
   Licensed under the SIL Open Font License, Version 1.1 (docs/licenses/OFL-1.1-Terminus.txt).
   U+25B8/25BA/25C2/25C4 (triangle markers) are drawn by HyperProbe (not Terminus).
   SPDX-License-Identifier: MIT AND OFL-1.1 (code: MIT, glyph data: OFL-1.1)
-  Author: Damian Andres Ulanowicz (generator); Terminus authors (glyphs)
-  Bitmap extract bundled with software as permitted by OFL section 2.
+  Glyph data: Terminus authors. Bitmap extract bundled with software as
+  permitted by OFL section 2; the reserved font name is not used.
 **/
 #include <HyperProbe/UiTheme.h>
 

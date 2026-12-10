@@ -19,6 +19,7 @@
 #include "Vmm.h"
 
 typedef enum { HpOsUnknown = 0, HpOsLinux, HpOsWindows, HpOsUefiOnly } HP_OS_FAMILY;
+
 typedef enum {
   HpStageUnknown = 0,
   HpStageRealMode,
@@ -32,6 +33,7 @@ typedef enum {
 typedef struct {
   HP_OS_FAMILY Family;
   HP_BOOT_STAGE Stage;
+
   CHAR8 Release[96]; /* "6.8.0-49-generic" / "10.0.26100"     */
   CHAR8 Banner[160];
   UINT64 BannerPa;
@@ -41,6 +43,7 @@ typedef struct {
   UINT32 PdbAge;
   UINT64 RsdsPa;
   UINT32 NtMajor, NtMinor, NtBuild;
+
   BOOLEAN VbsHint; /* securekernel.exe / Hv#1 seen         */
   /* Linux */
   BOOLEAN BtfFound;

@@ -13,6 +13,7 @@
 #define HP_MOD_SHIFT HP_BIT (2)
 typedef struct {
   UINT32 Mods;
+
   UINT8 Ps2Make;   /* set-1 make code of the final key (F12 = 0x58)   */
   UINT16 UefiScan; /* SCAN_F12 ...                                    */
   CHAR16 UefiChar;

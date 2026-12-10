@@ -3,6 +3,7 @@
 
   Supported: [section] and dotted [target.name] headers, key = value with
   "basic strings" (\\ \" \n escapes), 'literal strings' (no escapes - handy
+
   for Windows/UEFI paths), integers (dec/0x hex), booleans, flat string
   arrays, and # comments. Unknown keys are reported, never fatal.
 
@@ -18,9 +19,16 @@ CONST CHAR8 *HpTargetKindName (HP_TARGET_KIND K)
   return (K < HpKindMax) ? mKindNames[K] : "?";
 }
 
+/**
+ * @brief Kind from str.
+ *
+ * @param S
+ * @return
+ */
 STATIC HP_TARGET_KIND KindFromStr (CONST CHAR8 *S)
 {
   UINTN i;
+
   for (i = 0; i < HpKindMax; i++)
     if (HpStrICmpA (S, mKindNames[i]) == 0) return (HP_TARGET_KIND)i;
   if (HpStrICmpA (S, "u-boot") == 0 || HpStrICmpA (S, "u-boot.bin") == 0) return HpKindUboot;
@@ -28,6 +36,11 @@ STATIC HP_TARGET_KIND KindFromStr (CONST CHAR8 *S)
   return HpKindNone;
 }
 
+/**
+ * @brief Config defaults.
+ *
+ * @param C
+ */
 VOID HpConfigDefaults (OUT HP_CONFIG *C)
 {
   HpMemSet (C, 0, sizeof (*C));
@@ -36,17 +49,20 @@ VOID HpConfigDefaults (OUT HP_CONFIG *C)
   C->AllCpus = TRUE;
   C->VmwareCpuidLeaves = FALSE;
   C->VmwareBackdoor = FALSE;
+
   HpStrCpyA (C->Hotkey, sizeof (C->Hotkey), "ctrl+alt+f12");
   HpStrCpyA (C->SerialEscape, sizeof (C->SerialEscape), "^]^]");
-  C->SerialPort = 0x3F8;
-  C->SerialBaud = 115200;
+  C->SerialPort = HP_COM1_PORT;  /* 0x3F8 */
+  C->SerialBaud = HP_SERIAL_BAUD_DEFAULT;
   C->LogSinks = HP_SINK_CONOUT | HP_SINK_DEBUGCON | HP_SINK_MEMRING;
   C->LogLevel = HpLogInfo;
   C->BreakOnExitBootServices = FALSE;
+
   HpStrCpyA (C->GdbStub, sizeof (C->GdbStub), "off");
   C->SbAudit = TRUE;
   C->SbTcgLog = TRUE;
   C->SbWatchVars = TRUE;
+
   HpStrCpyA (C->AssistTransport, sizeof (C->AssistTransport), "off");
   HpStrCpyA (C->PlatSmu, sizeof (C->PlatSmu), "auto");
   HpStrCpyA (C->BreakRing3, sizeof (C->BreakRing3), "off");
@@ -55,29 +71,64 @@ VOID HpConfigDefaults (OUT HP_CONFIG *C)
   HpStrCpyA (C->BreakRingM2, sizeof (C->BreakRingM2), "off");
   HpStrCpyA (C->BreakRingM3, sizeof (C->BreakRingM3), "off");
   C->UiMode = HpUiAuto;
+
   HpStrCpyA (C->UiRenderer, sizeof (C->UiRenderer), "auto");
   C->UiSerialMirror = FALSE; /* OVMF already mirrors ConOut to COM1 */
   HpStrCpyA (C->UiMenuKey, sizeof (C->UiMenuKey), "f2");
   C->UiCrashThreshold = 2;
+
   HpStrCpyA (C->UiTheme, sizeof (C->UiTheme), "zensmu");
 }
 
-HP_TARGET *HpConfigFindTarget (HP_CONFIG *C, CONST CHAR8 *Name)
+/**
+ * @brief Find a target by name (case-insensitive).
+ *
+ * @param C     Configuration.
+ * @param Name  Target name to look up.
+ * @return Pointer to the target, or NULL if not found.
+ */
+HP_TARGET *HpConfigFindTarget(HP_CONFIG *C, CONST CHAR8 *Name)
 {
-  UINTN i;
-  for (i = 0; i < C->TargetCount; i++)
-    if (HpStrICmpA (C->Targets[i].Name, Name) == 0) return &C->Targets[i];
-  return NULL;
+    UINTN i;
+
+    for (i = 0; i < C->TargetCount; i++) {
+        if (HpStrICmpA(C->Targets[i].Name, Name) == 0) {
+            return &C->Targets[i];
+        }
+    }
+
+    return NULL;
 }
 
-HP_TARGET *HpConfigDefaultNativeTarget (HP_CONFIG *C)
+/**
+ * @brief Return the default native-bootable target.
+ *
+ * Prefers the configured default when it is native-bootable; otherwise
+ * returns the first native-bootable target in the list.
+ *
+ * @param C  Configuration.
+ * @return Target pointer, or NULL if none qualify.
+ */
+HP_TARGET *HpConfigDefaultNativeTarget(HP_CONFIG *C)
 {
-  HP_TARGET *t = C->DefaultTarget[0] ? HpConfigFindTarget (C, C->DefaultTarget) : NULL;
-  UINTN i;
-  if (t && t->NativeBootable) return t;
-  for (i = 0; i < C->TargetCount; i++)
-    if (C->Targets[i].NativeBootable) return &C->Targets[i];
-  return NULL;
+    HP_TARGET *target = NULL;
+    UINTN i;
+
+    if (C->DefaultTarget[0] != '\0') {
+        target = HpConfigFindTarget(C, C->DefaultTarget);
+    }
+
+    if (target != NULL && target->NativeBootable) {
+        return target;
+    }
+
+    for (i = 0; i < C->TargetCount; i++) {
+        if (C->Targets[i].NativeBootable) {
+            return &C->Targets[i];
+        }
+    }
+
+    return NULL;
 }
 
 /* ---- lexer helpers -------------------------------------------------------- */
@@ -86,23 +137,50 @@ typedef struct {
   UINTN Line;
 } CUR;
 
-STATIC VOID SkipWs (CUR *c)
+/**
+ * @brief Advance past spaces, tabs and carriage returns.
+ *
+ * @param c  Lexer cursor.
+ */
+STATIC VOID SkipWs(CUR *c)
 {
-  while (c->P < c->End && (*c->P == ' ' || *c->P == '\t' || *c->P == '\r')) c->P++;
+    while (c->P < c->End &&
+           (*c->P == ' ' || *c->P == '\t' || *c->P == '\r')) {
+        c->P++;
+    }
 }
-STATIC VOID SkipLine (CUR *c)
+
+/**
+ * @brief Skip the rest of the current line and count it.
+ *
+ * @param c  Lexer cursor.
+ */
+STATIC VOID SkipLine(CUR *c)
 {
-  while (c->P < c->End && *c->P != '\n') c->P++;
-  if (c->P < c->End) {
-    c->P++;
-    c->Line++;
-  }
+    while (c->P < c->End && *c->P != '\n') {
+        c->P++;
+    }
+
+    if (c->P < c->End) {
+        c->P++;
+        c->Line++;
+    }
 }
 
 /* Parses one scalar value into Out (strings unescaped, others verbatim). */
+/**
+ * @brief Parse scalar.
+ *
+ * @param c
+ * @param Out
+ * @param OutSize
+ * @param IsString
+ * @return
+ */
 STATIC BOOLEAN ParseScalar (CUR *c, CHAR8 *Out, UINTN OutSize, BOOLEAN *IsString)
 {
   UINTN n = 0;
+
   SkipWs (c);
   *IsString = FALSE;
   if (c->P >= c->End) return FALSE;
@@ -111,44 +189,81 @@ STATIC BOOLEAN ParseScalar (CUR *c, CHAR8 *Out, UINTN OutSize, BOOLEAN *IsString
     *IsString = TRUE;
     while (c->P < c->End && *c->P != q && *c->P != '\n') {
       CHAR8 ch = *c->P++;
+
       if (q == '"' && ch == '\\' && c->P < c->End) {
         ch = *c->P++;
+
         if (ch == 'n')
           ch = '\n';
         else if (ch == 't')
           ch = '\t';
       }
+
       if (n + 1 < OutSize) Out[n++] = ch;
     }
+
     if (c->P < c->End && *c->P == q) c->P++;
   } else {
     while (c->P < c->End && *c->P != '\n' && *c->P != '#' && *c->P != ',' && *c->P != ']') {
       if (n + 1 < OutSize) Out[n++] = *c->P;
       c->P++;
     }
+
     while (n && (Out[n - 1] == ' ' || Out[n - 1] == '\t' || Out[n - 1] == '\r')) n--;
   }
+
   Out[n] = 0;
+
   return TRUE;
 }
 
+/**
+ * @brief As bool.
+ *
+ * @param V
+ * @return
+ */
 STATIC BOOLEAN AsBool (CONST CHAR8 *V)
 {
   return HpStrICmpA (V, "true") == 0 || HpStrICmpA (V, "yes") == 0 || HpStrCmpA (V, "1") == 0;
 }
+
+/**
+ * @brief As u64.
+ *
+ * @param V
+ * @return
+ */
 STATIC UINT64 AsU64 (CONST CHAR8 *V)
 {
   UINT64 x = 0;
+
   HpParseU64 (V, &x);
   return x;
 }
+
+/**
+ * @brief As path.
+ *
+ * @param Dst
+ * @param V
+ */
 STATIC VOID AsPath (CHAR16 *Dst, CONST CHAR8 *V)
 {
   UINTN i;
+
   HpAsciiToWide (Dst, HP_PATH_MAX, V);
+
   for (i = 0; Dst[i]; i++)
     if (Dst[i] == L'/') Dst[i] = L'\\';
 }
+
+/**
+ * @brief Sink bit.
+ *
+ * @param V
+ * @return
+ */
 STATIC UINT64 SinkBit (CONST CHAR8 *V)
 {
   if (!HpStrICmpA (V, "conout")) return HP_SINK_CONOUT;
@@ -158,6 +273,14 @@ STATIC UINT64 SinkBit (CONST CHAR8 *V)
   return 0;
 }
 
+/**
+ * @brief Apply target.
+ *
+ * @param T
+ * @param K
+ * @param V
+ * @param Known
+ */
 STATIC VOID ApplyTarget (HP_TARGET *T, CONST CHAR8 *K, CONST CHAR8 *V, BOOLEAN *Known)
 {
   *Known = TRUE;
@@ -185,11 +308,22 @@ STATIC VOID ApplyTarget (HP_TARGET *T, CONST CHAR8 *K, CONST CHAR8 *V, BOOLEAN *
     *Known = FALSE; /* host-only keys (machine, qemu_args, bsp, fit...) */
 }
 
+/**
+ * @brief Apply.
+ *
+ * @param C
+ * @param Sec
+ * @param K
+ * @param V
+ * @param Line
+ */
 STATIC VOID Apply (HP_CONFIG *C, CONST CHAR8 *Sec, CONST CHAR8 *K, CONST CHAR8 *V, UINTN Line)
 {
   BOOLEAN known = TRUE;
+
   if (!HpStrNCmpA (Sec, "target.", 7)) {
     HP_TARGET *t = HpConfigFindTarget (C, Sec + 7);
+
     if (t) ApplyTarget (t, K, V, &known);
     known = TRUE; /* host-side keys are allowed in targets */
   } else if (!HpStrICmpA (Sec, "boot")) {
@@ -306,43 +440,62 @@ STATIC VOID Apply (HP_CONFIG *C, CONST CHAR8 *Sec, CONST CHAR8 *K, CONST CHAR8 *
   } else {
     known = TRUE; /* [host], [qemu], [bsp.*]: host tooling */
   }
+
   if (!known) HP_WARN ("config:%u: unknown key '%s' in [%s]\n", (UINT32)Line, K, Sec);
 }
 
+/**
+ * @brief Config parse.
+ *
+ * @param Text
+ * @param Len
+ * @param C
+ * @return
+ */
 EFI_STATUS HpConfigParse (IN CONST CHAR8 *Text, IN UINTN Len, IN OUT HP_CONFIG *C)
 {
   CUR c;
   CHAR8 sec[48] = "";
   CHAR8 key[48];
   CHAR8 val[512];
+
   c.P = Text;
   c.End = Text + Len;
   c.Line = 1;
+
   if (Len >= 3 && (UINT8)Text[0] == 0xEF && (UINT8)Text[1] == 0xBB && (UINT8)Text[2] == 0xBF) c.P += 3; /* BOM */
 
   while (c.P < c.End) {
     UINTN n = 0;
+
     SkipWs (&c);
+
     if (c.P >= c.End) break;
     if (*c.P == '\n') {
       c.P++;
       c.Line++;
       continue;
     }
+
     if (*c.P == '#') {
       SkipLine (&c);
       continue;
     }
+
     if (*c.P == '[') { /* section header */
       c.P++;
+
       while (c.P < c.End && *c.P != ']' && *c.P != '\n') {
         if (n + 1 < sizeof (sec) && *c.P != ' ') sec[n++] = *c.P;
         c.P++;
       }
+
       sec[n] = 0;
+
       if (!HpStrNCmpA (sec, "target.", 7) && !HpConfigFindTarget (C, sec + 7)) {
         if (C->TargetCount < HP_MAX_TARGETS) {
           HP_TARGET *t = &C->Targets[C->TargetCount++];
+
           HpMemSet (t, 0, sizeof (*t));
           HpStrCpyA (t->Name, sizeof (t->Name), sec + 7);
           HpStrCpyA (t->Arch, sizeof (t->Arch), "x86_64");
@@ -351,6 +504,7 @@ EFI_STATUS HpConfigParse (IN CONST CHAR8 *Text, IN UINTN Len, IN OUT HP_CONFIG *
           HP_WARN ("config:%u: too many targets (max %u)\n", (UINT32)c.Line, (UINT32)HP_MAX_TARGETS);
         }
       }
+
       SkipLine (&c);
       continue;
     }
@@ -359,32 +513,42 @@ EFI_STATUS HpConfigParse (IN CONST CHAR8 *Text, IN UINTN Len, IN OUT HP_CONFIG *
       if (n + 1 < sizeof (key) && *c.P != ' ' && *c.P != '\t') key[n++] = *c.P;
       c.P++;
     }
+
     key[n] = 0;
+
     if (c.P >= c.End || *c.P != '=') {
       HP_WARN ("config:%u: expected key = value\n", (UINT32)c.Line);
       SkipLine (&c);
       continue;
     }
+
     c.P++;
     SkipWs (&c);
+
     if (c.P < c.End && *c.P == '[') { /* string array   */
       c.P++;
+
       if (!HpStrICmpA (sec, "debug") && !HpStrICmpA (key, "log_sinks")) C->LogSinks = 0;
       for (;;) {
         BOOLEAN isStr;
+
         SkipWs (&c);
+
         if (c.P >= c.End || *c.P == ']' || *c.P == '\n') break;
         if (*c.P == ',') {
           c.P++;
           continue;
         }
+
         if (!ParseScalar (&c, val, sizeof (val), &isStr)) break;
         if (!HpStrICmpA (sec, "debug") && !HpStrICmpA (key, "log_sinks")) C->LogSinks |= SinkBit (val);
       }
+
       SkipLine (&c);
       continue;
     } else {
       BOOLEAN isStr;
+
       ParseScalar (&c, val, sizeof (val), &isStr);
       Apply (C, sec, key, val, c.Line);
       SkipLine (&c);
@@ -394,8 +558,10 @@ EFI_STATUS HpConfigParse (IN CONST CHAR8 *Text, IN UINTN Len, IN OUT HP_CONFIG *
   /* Post-process targets: which ones can HyperProbe.efi launch itself? */
   {
     UINTN i;
+
     for (i = 0; i < C->TargetCount; i++) {
       HP_TARGET *t = &C->Targets[i];
+
       if (t->Kind == HpKindNone) { /* infer from the file extension */
         if (HpEndsWithIW (t->Path, L".iso"))
           t->Kind = HpKindIso;
@@ -404,15 +570,25 @@ EFI_STATUS HpConfigParse (IN CONST CHAR8 *Text, IN UINTN Len, IN OUT HP_CONFIG *
         else if (t->Kernel[0])
           t->Kind = HpKindKernel;
       }
+
       t->NativeBootable = (HpStrICmpA (t->Arch, "x86_64") == 0 || HpStrICmpA (t->Arch, "x64") == 0) &&
                           (t->Kind == HpKindIso || t->Kind == HpKindEfi || t->Kind == HpKindKernel) &&
                           (HpStrICmpA (t->Transport, "native") == 0);
     }
   }
+
   C->Loaded = TRUE;
+
   return EFI_SUCCESS;
 }
 
+/**
+ * @brief Config load.
+ *
+ * @param C
+ * @param OPTIONAL
+ * @return
+ */
 EFI_STATUS HpConfigLoad (IN OUT HP_CONFIG *C, IN CONST CHAR16 *Explicit OPTIONAL)
 {
   STATIC CONST CHAR16 *Names[] = {L"hyperprobe.toml", L"\\EFI\\HyperProbe\\hyperprobe.toml", L"\\hyperprobe.toml"};
@@ -424,23 +600,29 @@ EFI_STATUS HpConfigLoad (IN OUT HP_CONFIG *C, IN CONST CHAR16 *Explicit OPTIONAL
 
   if (Explicit && Explicit[0]) {
     st = HpResolvePath (Explicit, &vol, path, HP_PATH_MAX);
+
     if (!EFI_ERROR (st)) st = HpReadFile (vol, path, &data, &size, EfiLoaderData);
   } else {
     for (i = 0; i < HP_ARRAY_SIZE (Names) && EFI_ERROR (st); i++) {
       if (i == 0) { /* next to image  */
         UINTN n = HpStrLenW (gBs.ImageDir);
+
         HpStrCpyW (path, HP_PATH_MAX, gBs.ImageDir);
+
         if (n && path[n - 1] != L'\\' && n + 1 < HP_PATH_MAX) {
           path[n++] = L'\\';
           path[n] = 0;
         }
+
         HpStrCpyW (path + n, HP_PATH_MAX - n, Names[0]);
       } else {
         HpStrCpyW (path, HP_PATH_MAX, Names[i]);
       }
+
       st = HpReadFile (vol, path, &data, &size, EfiLoaderData);
     }
   }
+
   if (EFI_ERROR (st)) return st;
   HpStrCpyW (C->SourcePath, HP_PATH_MAX, path);
   st = HpConfigParse ((CONST CHAR8 *)data, size, C);
@@ -448,27 +630,40 @@ EFI_STATUS HpConfigLoad (IN OUT HP_CONFIG *C, IN CONST CHAR16 *Explicit OPTIONAL
   return st;
 }
 
+/**
+ * @brief Config print.
+ *
+ * @param C
+ */
 VOID HpConfigPrint (IN CONST HP_CONFIG *C)
 {
   UINTN i;
+
   HpPrint ("config   : %ls\n", C->Loaded ? C->SourcePath : L"(none - defaults)");
   HpPrint ("boot     : default='%s' timeout=%us tui=%u targets=%u\n", C->DefaultTarget, C->TimeoutSec, C->ShowTui,
            (UINT32)C->TargetCount);
+
   for (i = 0; i < C->TargetCount; i++) {
     CONST HP_TARGET *t = &C->Targets[i];
+
     HpPrint ("  [%u] %-14s kind=%-6s arch=%-8s %s %ls%ls\n", (UINT32)i, t->Name, HpTargetKindName (t->Kind), t->Arch,
              t->NativeBootable ? "native" : "host  ", t->Path[0] ? t->Path : t->Kernel, L"");
   }
+
   STATIC CONST CHAR8 *BeName[] = {"off", "auto", "vmx", "svm"};
+
   HpPrint ("vmm      : backend=%s all_cpus=%u hide=%u vmware_backdoor=%u vmware_cpuid=%u\n", BeName[C->Backend & 3],
            C->AllCpus, C->HideHypervisor, C->VmwareBackdoor, C->VmwareCpuidLeaves);
+
   HpPrint ("ui       : mode=%s renderer=%s serial_mirror=%u menu_key=%s crash_threshold=%u theme=%s\n",
            C->UiMode == HpUiAlways  ? "always"
            : C->UiMode == HpUiNever ? "never"
                                     : "auto",
            C->UiRenderer, C->UiSerialMirror, C->UiMenuKey, C->UiCrashThreshold, C->UiTheme);
+
   HpPrint ("break    : ring3=%s ring0=%s ring-1=%s ring-2=%s ring-3=%s\n", C->BreakRing3, C->BreakRing0, C->BreakRingM1,
            C->BreakRingM2, C->BreakRingM3);
+
   HpPrint ("debug    : hotkey=%s escape=%s serial=0x%x sinks=0x%lx gdbstub=%s\n", C->Hotkey, C->SerialEscape,
            C->SerialPort, C->LogSinks, C->GdbStub);
 }

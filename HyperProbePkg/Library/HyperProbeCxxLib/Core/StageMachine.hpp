@@ -29,16 +29,39 @@ enum class Stage : kstd::u8 {
   Count
 };
 
+/*
+ * HyperProbe
+ *
+ *  __  __                                 ____               __
+ /\ \/\ \                               /\  _`\            /\ \
+ \ \ \_\ \  __  __  _____      __   _ __\ \ \L\ \_ __   ___\ \ \____     __
+  \ \  _  \/\ \/\ \/\ '_`\  /'__`\/`'__\ \ ,__/\`'__\/ _`\ \ '__`\  /'__`\
+   \ \ \ \ \ \ \_\ \ \ \L\ \/\  __/\ \ \/ \ \ \/\ \ \//\ \L\ \ \ \L\ \/\  __/
+    \ \_\ \_\/`____ \ \ ,__/\ \____\\ \_\  \ \_\ \ \_\\ \____/\ \_,__/\ \____\
+     \/_/\/_/`/___/> \ \ \/  \/____/ \/_/   \/_/  \/_/ \/___/  \/___/  \/____/
+                /\___/\ \_\
+                \/__/  \/_/
+ */
+
 /**
- * @brief  Is @p from -> @p to a legal transition?
- * Rules: forward moves only (stages may be skipped, e.g. booting an EFI-stub
- * kernel goes VirtOn -> GuestEarlyKernel); any non-break stage may fall back
- * to FirmwareShell (launch failed / boot target returned to HyperProbe); BreakIn is entered from any stage >= VmmInit
- * and left back to any stage >= VmmInit.
+ * @brief True when a transition from one stage to another is legal.
+ *
+ * Rules:
+ *   - Forward moves only. Stages may be skipped (an EFI-stub kernel can go
+ *     VirtOn -> GuestEarlyKernel).
+ *   - Any non-break stage may fall back to FirmwareShell (launch failed, or
+ *     the boot target returned to HyperProbe).
+ *   - BreakIn may be entered from any stage at or after VmmInit, and left
+ *     back to any stage at or after VmmInit.
+ *
+ * @param from  Current stage.
+ * @param to    Requested stage.
+ * @return true if the edge is allowed.
  */
 constexpr bool can_transition (Stage from, Stage to) noexcept
 {
   using enum Stage;
+
   if (from == to) return true;
   if (to == BreakIn) return from >= VmmInit && from != Count;
   if (from == BreakIn) return to >= VmmInit && to < BreakIn;

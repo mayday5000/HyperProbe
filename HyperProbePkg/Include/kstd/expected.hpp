@@ -49,12 +49,14 @@ constexpr const char *to_string (Status s) noexcept
     case Status::device_error: return "device error";
     case Status::not_implemented: return "not implemented";
   }
+
   return "?";
 }
 
 /// Wrapper used to construct the error alternative unambiguously.
 template <class E> struct unexpected {
   E error;
+
   constexpr explicit unexpected (E e) : error (e) {}
 };
 
@@ -74,6 +76,7 @@ public:
     else
       e_ = o.e_;
   }
+
   constexpr expected (expected &&o) noexcept : ok_ (o.ok_)
   {
     if (ok_)
@@ -81,6 +84,7 @@ public:
     else
       e_ = o.e_;
   }
+
   expected &operator= (const expected &) = delete;
   constexpr ~expected ()
   {
@@ -94,11 +98,13 @@ public:
     KSTD_ASSERT (ok_);
     return v_;
   }
+
   constexpr const T &value () const noexcept
   {
     KSTD_ASSERT (ok_);
     return v_;
   }
+
   constexpr T &operator* () noexcept { return value (); }
   constexpr T *operator->() noexcept { return &value (); }
   constexpr E error () const noexcept
@@ -106,6 +112,7 @@ public:
     KSTD_ASSERT (!ok_);
     return e_;
   }
+
   constexpr T value_or (T d) const { return ok_ ? v_ : d; }
 
 private:
@@ -146,6 +153,7 @@ constexpr unexpected<Status> fail (Status s) noexcept
 #define KSTD_TRY(expr)                                                                                                 \
   do {                                                                                                                 \
     auto &&kstd_try_r_ = (expr);                                                                                       \
+
     if (!kstd_try_r_) return ::kstd::fail (kstd_try_r_.error ());                                                      \
   } while (0)
 

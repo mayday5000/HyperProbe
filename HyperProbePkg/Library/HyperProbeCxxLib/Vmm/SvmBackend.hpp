@@ -31,6 +31,7 @@ public:
 
   /// @return unsupported (not AMD / no SVM / no NPT), access_denied (VM_CR.SVMDIS).
   Result<> probe (const HP_CPU_INFO &c) const noexcept;
+
   Result<> enable (Vcpu &v) noexcept; ///< EFER.SVME, HSAVE, VMCB alloc. TODO(phase 2)
   Result<> launch (Vcpu &v) noexcept; ///< HpAsmSvmRunLoop in place. TODO(phase 2)
   void read_state (Vcpu &v, HP_GUEST_STATE &s) noexcept;

@@ -118,6 +118,7 @@ template <class T> constexpr T &&forward (remove_reference_t<T> &t) noexcept
 {
   return static_cast<T &&> (t);
 }
+
 template <class T> constexpr T &&forward (remove_reference_t<T> &&t) noexcept
 {
   return static_cast<T &&> (t);
@@ -127,12 +128,15 @@ template <class T> constexpr T &&forward (remove_reference_t<T> &&t) noexcept
 template <class T, class U = T> constexpr T exchange (T &obj, U &&nv) noexcept
 {
   T old = move (obj);
+
   obj = forward<U> (nv);
   return old;
 }
+
 template <class T> constexpr void swap (T &a, T &b) noexcept
 {
   T t = move (a);
+
   a = move (b);
   b = move (t);
 }
@@ -141,6 +145,7 @@ template <class T> constexpr const T &min (const T &a, const T &b) noexcept
 {
   return b < a ? b : a;
 }
+
 template <class T> constexpr const T &max (const T &a, const T &b) noexcept
 {
   return a < b ? b : a;
@@ -172,18 +177,22 @@ constexpr u64 bit (unsigned n) noexcept
 {
   return u64{1} << n;
 }
+
 constexpr u64 bits (unsigned hi, unsigned lo) noexcept
 {
   return (hi >= 63 ? ~u64{0} : (bit (hi + 1) - 1)) & ~(bit (lo) - 1);
 }
+
 constexpr bool is_pow2 (u64 v) noexcept
 {
   return v && !(v & (v - 1));
 }
+
 constexpr u64 align_down (u64 v, u64 a) noexcept
 {
   return v & ~(a - 1);
 }
+
 constexpr u64 align_up (u64 v, u64 a) noexcept
 {
   return (v + a - 1) & ~(a - 1);
@@ -208,10 +217,12 @@ inline void *operator new (kstd::usize, void *p) noexcept
 {
   return p;
 }
+
 inline void *operator new[] (kstd::usize, void *p) noexcept
 {
   return p;
 }
+
 inline void operator delete (void *, void *) noexcept {}
 inline void operator delete[] (void *, void *) noexcept {}
 #else

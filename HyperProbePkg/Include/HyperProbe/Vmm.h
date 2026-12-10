@@ -33,6 +33,7 @@ typedef struct {
   UINT16 Cs, Ss, Ds, Es, Fs, Gs, Tr, Ldtr;
   UINT64 FsBase, GsBase, KernelGsBase;
   UINT64 Lstar, Star, Fmask, SysenterEip;
+
   UINT8 Cpl; /**< from SS.DPL (VMX) / VMCB CPL byte (SVM) */
 } HP_GUEST_STATE;
 
@@ -64,14 +65,17 @@ typedef enum {
 /** Decoded exit information handed from the backend to the core dispatcher. */
 typedef struct {
   HP_EXIT_REASON Reason;
+
   UINT64 NativeCode;   /**< VMX basic exit reason / SVM EXITCODE   */
   UINT64 Qual1, Qual2; /**< exit qualification / EXITINFO1,2        */
   UINT64 GuestPhys, GuestLinear;
+
   UINT8 InstrLen; /**< 0 if the backend must decode (no NRIPS) */
   UINT8 Vector;   /**< exception / interrupt vector            */
   UINT32 ErrorCode;
   UINT16 Port;
   UINT8 IoSize;
+
   BOOLEAN IoIn, IoString, IoRep; /**< I/O exits */
 } HP_EXIT_INFO;
 

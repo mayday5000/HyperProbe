@@ -61,9 +61,11 @@ typedef enum { HpUiCtxPreBoot = 0, HpUiCtxRuntime } HP_UI_CONTEXT;
 
 /* ---- backends (Ui/UiBackends.c) ------------------------------------------ */
 typedef struct _BS_UI_BACKEND HP_UI_BACKEND;
+
 struct _BS_UI_BACKEND {
   CONST CHAR8 *Name;
   BOOLEAN NeedsBootServices;
+
   EFI_STATUS (*Init) (HP_UI_BACKEND *Self, UINTN *Cols, UINTN *Rows);
   VOID (*Draw) (HP_UI_BACKEND *Self, UINTN X, UINTN Y, CONST HP_UI_CELL *C);
   VOID (*Flush) (HP_UI_BACKEND *Self);
@@ -83,6 +85,7 @@ typedef struct {
   UINT32 Width, Height, Stride;
   BOOLEAN Bgr;
   VOID *SaveArea;
+
   UINT64 SaveSize; /* runtime-memory copy buffer */
 } HP_UI_FB_INFO;
 extern HP_UI_FB_INFO gHpUiFb;
@@ -390,6 +393,7 @@ typedef struct {
   UINTN HistoryHead;
 } HP_UI_TELEMETRY;
 extern HP_UI_TELEMETRY gHpUiTelemetry;
+
 extern BOOLEAN gHpUiActive; /* Log.c: suppress ConOut sink */
 
 /* ---- screens (Ui/UiScreens.c) --------------------------------------------- */

@@ -32,16 +32,20 @@ public:
   {
     if (o.has_) emplace (o.v_);
   }
+
   constexpr optional (optional &&o) noexcept : dummy_ (), has_ (false)
   {
     if (o.has_) emplace (move (o.v_));
   }
+
   constexpr optional &operator= (optional o) noexcept
   {
     reset ();
+
     if (o.has_) emplace (move (o.v_));
     return *this;
   }
+
   constexpr ~optional ()
     requires is_trivially_destructible_v<T>
   = default; // constinit-friendly
@@ -59,6 +63,7 @@ public:
     has_ = true;
     return v_;
   }
+
   constexpr void reset () noexcept
   {
     if (has_) {
@@ -74,11 +79,13 @@ public:
     KSTD_ASSERT (has_);
     return v_;
   }
+
   constexpr const T &value () const noexcept
   {
     KSTD_ASSERT (has_);
     return v_;
   }
+
   constexpr T &operator* () noexcept { return value (); }
   constexpr const T &operator* () const noexcept { return value (); }
   constexpr T *operator->() noexcept { return &value (); }
@@ -88,6 +95,7 @@ public:
 private:
   union {
     T v_;
+
     char dummy_;
   };
   bool has_;

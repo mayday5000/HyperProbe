@@ -38,10 +38,12 @@ public:
   static bool dispatch (B &b, Vcpu &v, const HP_EXIT_INFO &e) noexcept
   {
     const u32 r = u32 (e.Reason) < u32 (Exit::Count) ? u32 (e.Reason) : 0;
+
     ++v.exit_count[r];
     notify_exit (v, e);
     b.ensure_cached (v);
     const bool keep = kTable[r](b, v, e);
+
     v.cached_valid = false;
     return keep;
   }
@@ -58,63 +60,77 @@ private:
   static bool on_hypercall (B &b, Vcpu &v, const HP_EXIT_INFO &e) noexcept
   {
     HP_GUEST_STATE &s = v.cached;
+
     if (s.Cpl != 0) {
       b.raise (v, 6);
       return true;
     }
+
     switch (s.Gpr.Rax) {
       case HP_HC_PING: s.Gpr.Rax = 0x42530001; break;
       case HP_HC_BREAK: enter_debugger (v, "hypercall"); break;
       case HP_HC_MARK_EVENT: HP_INFO ("guest milestone %lx\n", s.Gpr.Rcx); break;
       default: b.raise (v, 6); return true;
     }
+
     b.commit_and_skip (v, e);
     return true;
   }
+
   static bool on_io (B &b, Vcpu &v, const HP_EXIT_INFO &e) noexcept
   {
     const bool brk = handle_io (v.cached, e);
+
     b.commit_and_skip (v, e);
+
     if (brk) enter_debugger (v, "PS/2 hotkey");
     return true;
   }
+
   static bool on_timer (B &b, Vcpu &v, const HP_EXIT_INFO &) noexcept
   {
     if (poll_serial_break ()) enter_debugger (v, "serial escape");
     b.arm_poll_timer (v);
     return true;
   }
+
   static bool on_nmi (B &, Vcpu &v, const HP_EXIT_INFO &) noexcept
   {
     enter_debugger (v, "NMI");
     return true;
   }
+
   static bool on_exception (B &b, Vcpu &v, const HP_EXIT_INFO &e) noexcept
   {
     if (e.Vector == 1 || e.Vector == 3) {
       enter_debugger (v, e.Vector == 3 ? "#BP" : "#DB");
       return true;
     }
+
     b.raise (v, e.Vector, e.ErrorCode != 0, e.ErrorCode); // reflect to the guest
     return true;
   }
+
   static bool on_mtf (B &, Vcpu &v, const HP_EXIT_INFO &) noexcept
   {
     enter_debugger (v, "single-step");
     return true;
   }
+
   static bool on_npf (B &, Vcpu &v, const HP_EXIT_INFO &e) noexcept
   {
     HP_WARN ("nested page fault gpa=%lx qual=%lx rip=%lx\n", e.GuestPhys, e.Qual1, v.cached.Rip);
     enter_debugger (v, "EPT/NPT violation");
     return true;
   }
+
   static bool on_fatal (B &, Vcpu &v, const HP_EXIT_INFO &e) noexcept
   {
     HP_ERR ("fatal guest exit %s (native 0x%lx) rip=%lx\n", exit_name (Exit (e.Reason)), e.NativeCode, v.cached.Rip);
     enter_debugger (v, "fatal");
     return false;
   }
+
   static bool on_unhandled (B &, Vcpu &v, const HP_EXIT_INFO &e) noexcept
   {
     HP_WARN ("unhandled exit %s (native 0x%lx)\n", exit_name (Exit (e.Reason)), e.NativeCode);
@@ -126,6 +142,7 @@ private:
   static consteval kstd::array<Handler, HP_EXIT_MAX> make_table ()
   {
     kstd::array<Handler, HP_EXIT_MAX> t{};
+
     for (auto &h : t) h = &on_unhandled;
     t[u32 (Exit::Cpuid)] = &on_cpuid;
     t[u32 (Exit::Hypercall)] = &on_hypercall;
@@ -139,6 +156,7 @@ private:
     t[u32 (Exit::InvalidState)] = &on_fatal;
     return t;
   }
+
   static constexpr kstd::array<Handler, HP_EXIT_MAX> kTable = make_table ();
 };
 

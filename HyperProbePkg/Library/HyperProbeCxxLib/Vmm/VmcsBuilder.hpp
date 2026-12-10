@@ -53,6 +53,7 @@ public:
         return fail (Status::device_error);
       }
     }
+
     return {};
   }
 

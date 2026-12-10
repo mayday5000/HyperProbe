@@ -25,6 +25,7 @@ extern "C" BOOLEAN HpStageSet (HP_HV_STAGE To)
     HP_WARN ("stage: illegal transition %s -> %s ignored\n", HpStageName (gHpRt.Stage), HpStageName (To));
     return FALSE;
   }
+
   gHpRt.Stage = To;
   return TRUE;
 }

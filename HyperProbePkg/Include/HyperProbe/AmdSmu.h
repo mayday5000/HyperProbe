@@ -54,9 +54,11 @@ typedef struct {
   UINT32 Family, Model, Stepping, PkgType;
   HP_AMD_CODENAME Codename;
   CONST CHAR8 *CodenameStr;
+
   HP_SMU_MAILBOX Rsmu, Mp1; /* SMN addresses (0 = unknown -> never used)     */
   UINT8 PmBaseCmd, PmVerCmd, PmXferCmd;
   UINT32 PmXferArg;
+
   UINT32 SmuVersion; /* e.g. 0x5D5500 -> 93.85.0                       */
   UINT32 PmVersion;  /* e.g. 0x5D0009                                  */
   UINT32 PmSize;     /* bytes (0 = unknown version -> not read)       */

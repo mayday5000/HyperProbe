@@ -18,6 +18,7 @@ namespace hp::host {
 struct ExceptionFrame {
   HP_U64 rax, rcx, rdx, rbx, rbp, rsi, rdi, r8, r9, r10, r11, r12, r13, r14, r15;
   HP_U64 vector, error;
+
   HP_U64 rip, cs, rflags, rsp, ss; ///< pushed by the CPU (SDM Vol.3A 6.14.2)
 };
 static_assert (__builtin_offsetof (ExceptionFrame, vector) == 15 * 8);

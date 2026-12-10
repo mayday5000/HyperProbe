@@ -35,6 +35,7 @@ typedef struct {
 
 typedef struct {
   HP_MEM_ACCESSOR *Mem;
+
   UINT64 Cr3; /* kernel CR3 captured at break-in  */
   HP_PAGING_MODE Mode;
   HP_LINUX_PROFILE Prof;

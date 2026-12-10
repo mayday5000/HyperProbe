@@ -30,6 +30,7 @@ namespace kstd {
 [[noreturn]] void panic (const char *msg) noexcept
 {
   HP_ERR ("PANIC: %s\n", msg);
+
   for (;;) {
     HpAsmCli ();
     __asm__ __volatile__ ("hlt");
@@ -42,22 +43,44 @@ void *pool_alloc (usize n) noexcept
 {
   return HpAlloc (n);
 }
+
+/**
+ * @brief Pool free.
+ *
+ * @param p
+ */
 void pool_free (void *p) noexcept
 {
   if (p) HpFree (p);
 }
+
 void *page_alloc (usize pages) noexcept
 {
   return HpAllocPages (pages);
 }
+
+/**
+ * @brief Page free.
+ *
+ * @param p
+ * @param pages
+ */
 void page_free (void *p, usize pages) noexcept
 {
   if (p) HpFreePages (p, pages);
 }
+
 void *dma_alloc (usize pages) noexcept
 {
   return HpAllocPagesBelow4G (pages);
 }
+
+/**
+ * @brief Dma free.
+ *
+ * @param p
+ * @param pages
+ */
 void dma_free (void *p, usize pages) noexcept
 {
   if (p) HpFreePages (p, pages);
@@ -66,26 +89,50 @@ void dma_free (void *p, usize pages) noexcept
 } // namespace kstd
 
 // ---- global new/delete: route to the pool; never throw (returns nullptr) ----
+/**
+ * @brief New.
+ *
+ * @param n
+ * @return
+ */
 void *operator new (kstd::usize n)
 {
   return kstd::pool_alloc (n);
 }
+
 void *operator new[] (kstd::usize n)
 {
   return kstd::pool_alloc (n);
 }
+
+/**
+ * @brief Delete.
+ *
+ * @param p
+ * @return
+ */
 void operator delete (void *p) noexcept
 {
   kstd::pool_free (p);
 }
+
 void operator delete[] (void *p) noexcept
 {
   kstd::pool_free (p);
 }
+
+/**
+ * @brief Delete.
+ *
+ * @param p
+ * @param kstd::usize
+ * @return
+ */
 void operator delete (void *p, kstd::usize) noexcept
 {
   kstd::pool_free (p);
 }
+
 void operator delete[] (void *p, kstd::usize) noexcept
 {
   kstd::pool_free (p);
@@ -98,6 +145,14 @@ extern "C" {
   kstd::panic ("pure virtual call");
 }
 /// atexit registration: HyperProbe never exits through a C++ runtime; ignore.
+/**
+ * @brief __cxa_atexit.
+ *
+ * @param )
+ * @param void
+ * @param void
+ * @return
+ */
 int __cxa_atexit (void (*) (void *), void *, void *)
 {
   return 0;

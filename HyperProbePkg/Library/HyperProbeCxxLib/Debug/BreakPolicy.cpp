@@ -28,6 +28,7 @@ using kstd::string_view;
 /// One accepted rule kind per ring, with its implementation mechanism.
 struct KindInfo {
   HP_RING_SEL ring;
+
   string_view kind;
   bool takes_arg;
   bool needs_qemu;
@@ -67,6 +68,7 @@ void parse_rule (HP_RING_SEL ring, string_view spec, HP_BREAK_RULE &out) noexcep
   out.Ring = ring;
   kstd::copy_to (out.Spec, spec);
   spec = spec.trim ();
+
   if (spec.empty () || spec.iequals ("off")) {
     out.Mechanism = "-";
     return;
@@ -74,6 +76,7 @@ void parse_rule (HP_RING_SEL ring, string_view spec, HP_BREAK_RULE &out) noexcep
 
   string_view arg;
   const string_view kind = spec.split_first (':', arg);
+
   kstd::copy_to (out.Kind, kind.trim ());
   kstd::copy_to (out.Arg, arg.trim ().unquote ());
 
@@ -83,9 +86,11 @@ void parse_rule (HP_RING_SEL ring, string_view spec, HP_BREAK_RULE &out) noexcep
     out.Enabled = TRUE;
     out.NeedsQemu = k.needs_qemu;
     out.Mechanism = k.mechanism;
+
     if (kind.trim () == "smi") kstd::copy_to (out.Kind, "sw-smi"); // smi:N is sw-smi with a filter
     return;
   }
+
   out.Mechanism = "unknown rule (see docs/DESIGN.md section 5)";
 }
 
@@ -96,13 +101,22 @@ extern "C" {
 CONST CHAR8 *HpRingSelName (HP_RING_SEL R)
 {
   static constexpr const char *kNames[] = {"Ring 3", "Ring 0", "Ring -1", "Ring -2", "Ring -3"};
+
   return unsigned (R) < sizeof (kNames) / sizeof (kNames[0]) ? kNames[R] : "?";
 }
 
+/**
+ * @brief Break rules parse.
+ *
+ * @param Cfg
+ * @param R
+ * @return
+ */
 UINTN HpBreakRulesParse (IN CONST HP_CONFIG *Cfg, OUT HP_BREAK_RULE *R)
 {
   const char *src[HpRingSelCount] = {Cfg->BreakRing3, Cfg->BreakRing0, Cfg->BreakRingM1, Cfg->BreakRingM2,
                                      Cfg->BreakRingM3};
+
   for (unsigned i = 0; i < HpRingSelCount; ++i) hp::brk::parse_rule (HP_RING_SEL (i), src[i], R[i]);
   return HpRingSelCount;
 }
