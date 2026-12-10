@@ -132,40 +132,6 @@ make test     # run host unit tests under ASan/UBSan
 
 The script detects WSL and the presence of NASM / a C++ compiler. The recommended path is to use WSL2 and run the Linux deploy script inside the distribution. Native Visual Studio builds are possible but the standalone Makefile targets the GNU toolchain.
 
-## Directory Tree
-
-```
-HyperProbe/
-├── HyperProbePkg/
-│   ├── Application/HyperProbe/
-│   │   ├── Arch/X64/          # NASM trampolines and CPU helpers
-│   │   ├── Boot/              # Target resolution and boot policy
-│   │   ├── Core/              # Entry point, configuration, logging
-│   │   ├── Debug/             # Break-in controller and console
-│   │   ├── Introspect/        # Linux and Windows guest inspection
-│   │   ├── Mem/               # Memory viewer
-│   │   ├── Platform/Amd/      # SMU/SMN access
-│   │   ├── SecureBoot/        # Signature database audit
-│   │   ├── Ui/                # TUI and graphical UI
-│   │   └── Vmm/               # VMware backdoor and thin wrappers
-│   ├── Include/
-│   │   ├── HyperProbe/        # Public C headers
-│   │   └── kstd/              # Minimal C++ standard-library subset
-│   └── Library/HyperProbeCxxLib/
-│       ├── Core/              # Stage machine
-│       ├── Parsers/           # Bounds-checked PE/COFF reader
-│       ├── Runtime/           # C++ runtime support for freestanding
-│       └── Vmm/               # Virtualization backends and exit dispatch
-├── tests/host/                # Doctest unit tests (ASan/UBSan)
-├── tools/                     # Host-side helpers (SMRAM dump, font conversion)
-├── docs/                      # Design notes
-├── deploy_linux.sh
-├── deploy_windows.ps1
-├── Makefile
-├── README.md
-└── LICENSE
-```
-
 ## Features
 
 - Full Secure Boot variable audit (PK, KEK, db, dbx, dbt, MokListRT, SbatLevelRT) with bounds-checked EFI_SIGNATURE_LIST parsing.
@@ -228,24 +194,13 @@ Untrusted data (UEFI variables, PE images, guest memory) is never accessed with 
 
 ## Internals: Concurrency in a Firmware Environment
 
-The firmware has no threads and no futex. The concurrency primitives that appear in the design are therefore small, readable equivalents:
+UEFI has no threads and no futex, so the firmware uses small equivalents in `kstd/sync.hpp`:
 
-- A StopToken (single atomic flag) for the application processors started through the UEFI multiprocessor protocol.
-- A Latch and a Barrier so every CPU synchronizes at each stage of turning virtualization on and off.
-- A wait/notify built on the PAUSE instruction.
-- Cache-line-aligned per-CPU counters accessed through atomic operations.
+- A `StopToken` (one atomic flag) so the application processors started through `EFI_MP_SERVICES` can be asked to stop.
+- A `Latch` and a `Barrier` so every CPU waits at each stage of turning virtualization on and off. Waiters spin on `PAUSE`; there is no blocking wait.
+- Per-CPU counters are cache-line aligned and updated with atomics so one CPU's write does not bounce a neighbour's line.
 
-Host-side tools and tests may use the full C++20 concurrency library (jthread, stop_token, latch, barrier, atomic::wait). Coroutines are deliberately excluded from the VM-exit path because nothing on that path may allocate.
-
-## License and Scope
-
-This project is intended for research, education, and legitimate security work on systems you own or are authorized to examine. It is not a production hypervisor and does not attempt to provide a complete virtualization stack.
-
-**License**
-
-This project is licensed under the [<u>MIT License</u>](https://github.com/mayday5000/HyperProbe/blob/main/LICENSE). Copyright (c) 2026 Damian Andres Ulanowicz.
-The Terminus font glyphs rasterised into `FontTerminus8x16.c` are licensed under the SIL Open Font License, Version 1.1 (see `docs/licenses/OFL-1.1-Terminus.txt`). OFL section 2 permits bundling and embedding the font data with software under a different licence, provided the copyright notice and the OFL text travel with the data and the reserved font name is not used for a derivative. The rest of the project is MIT; the glyph bitmaps remain under OFL-1.1 and are not re-licensed.
-
+The VM-exit path does not use coroutines or anything that allocates. Host tests may use ordinary threads to stress the same primitives; they do not run inside the firmware.
 
 ## Detailed Stage Machine
 
@@ -346,34 +301,45 @@ HyperProbe runs with the highest privilege available in the pre-boot environment
 
 The project does not attempt to bypass Secure Boot. When Secure Boot is enforcing, the application itself must be signed with a key that is trusted by the platform.
 
-## Future Directions
+## Directory Tree
 
-The architecture already separates the virtualization backend behind a pure interface. Adding a new backend (for example a minimal ARM VHE implementation or a different x86 hypervisor) requires only a new final class that implements the same interface. The rest of the system remains unchanged.
-
-The lock-free rings and the multi-CPU synchronization primitives are likewise independent of the underlying instruction set, so they can be reused on any architecture that provides atomic operations and a pause hint.
-
-## Contributing
-
-See CONTRIBUTING.md for coding standards, the required Doxygen style, the RAII rules, and the expectation that every new parser or resource owner is accompanied by host tests that exercise both the success path and the error paths.
-
-## Acknowledgments
-
-The design draws on the UEFI specification, the Intel Software Developer's Manual, the AMD Architecture Programmer's Manual, and the Linux boot protocol documentation. The C++ subset used in freestanding code follows the guidelines published for modern freestanding C++.
-
-
-## API documentation
-
-A Doxyfile at the repository root produces browsable HTML for every header and source file.
-
-```bash
-# one-time
-sudo apt-get install doxygen          # or the Windows equivalent
-
-# generate
-doxygen Doxyfile
-
-# open
-# docs/api/html/index.html
+```
+HyperProbe/
+├── HyperProbePkg/
+│   ├── Application/HyperProbe/
+│   │   ├── Arch/X64/          # NASM trampolines and CPU helpers
+│   │   ├── Boot/              # Target resolution and boot policy
+│   │   ├── Core/              # Entry point, configuration, logging
+│   │   ├── Debug/             # Break-in controller and console
+│   │   ├── Introspect/        # Linux and Windows guest inspection
+│   │   ├── Mem/               # Memory viewer
+│   │   ├── Platform/Amd/      # SMU/SMN access
+│   │   ├── SecureBoot/        # Signature database audit
+│   │   ├── Ui/                # TUI and graphical UI
+│   │   └── Vmm/               # VMware backdoor and thin wrappers
+│   ├── Include/
+│   │   ├── HyperProbe/        # Public C headers
+│   │   └── kstd/              # Minimal C++ standard-library subset
+│   └── Library/HyperProbeCxxLib/
+│       ├── Core/              # Stage machine
+│       ├── Parsers/           # Bounds-checked PE/COFF reader
+│       ├── Runtime/           # C++ runtime support for freestanding
+│       └── Vmm/               # Virtualization backends and exit dispatch
+├── tests/host/                # Doctest unit tests (ASan/UBSan)
+├── tools/                     # Host-side helpers (SMRAM dump, font conversion)
+├── docs/                      # Design notes
+├── deploy_linux.sh
+├── deploy_windows.ps1
+├── Makefile
+├── README.md
+└── LICENSE
 ```
 
-See `docs/GENERATING_API_DOCS.md` for details. The generated HTML is not committed; regenerate it after pulling changes.
+## License and Scope
+
+This project is intended for research, education, and legitimate security work on systems you own or are authorized to examine. It is not a production hypervisor and does not attempt to provide a complete virtualization stack.
+
+**License**
+
+This project is licensed under the [<u>MIT License</u>](https://github.com/mayday5000/HyperProbe/blob/main/LICENSE). Copyright (c) 2026 Damian Andres Ulanowicz.
+The Terminus font glyphs rasterised into `FontTerminus8x16.c` are licensed under the SIL Open Font License, Version 1.1 (see `docs/licenses/OFL-1.1-Terminus.txt`). OFL section 2 permits bundling and embedding the font data with software under a different licence, provided the copyright notice and the OFL text travel with the data and the reserved font name is not used for a derivative. The rest of the project is MIT; the glyph bitmaps remain under OFL-1.1 and are not re-licensed.

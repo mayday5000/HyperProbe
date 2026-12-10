@@ -153,7 +153,6 @@ constexpr unexpected<Status> fail (Status s) noexcept
 #define KSTD_TRY(expr)                                                                                                 \
   do {                                                                                                                 \
     auto &&kstd_try_r_ = (expr);                                                                                       \
-
     if (!kstd_try_r_) return ::kstd::fail (kstd_try_r_.error ());                                                      \
   } while (0)
 

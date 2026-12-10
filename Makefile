@@ -58,7 +58,7 @@ LDFLAGS   := -m i386pep --subsystem 10 -e UefiMain --image-base 0x10000000 \
 TEST_CXXFLAGS := -std=$(CXXSTD) -g -O1 -Wall -Wextra -Werror -fno-exceptions -fno-rtti \
                  -fsanitize=address,undefined -fno-sanitize-recover=all -I$(PKG)/Include -I$(CXXLIB)
 TEST_SRCS     := tests/host/support.cpp $(CXXLIB)/Parsers/PeImage.cpp
-TESTS         := $(OUT)/tests/test_kstd $(OUT)/tests/test_parsers
+TESTS         := $(OUT)/tests/test_kstd $(OUT)/tests/test_parsers $(OUT)/tests/test_features
 
 # ------------------------------------------------------------------ rules ---
 .DEFAULT_GOAL := build
