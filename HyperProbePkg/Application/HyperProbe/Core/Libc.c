@@ -4,6 +4,7 @@
   Author: Damian Andres Ulanowicz
 **/
 #include <HyperProbe/HyperProbe.h>
+#include <HyperProbe/Platform.h>
 
 /* -------------------------------------------------------------------------- */
 /* Libc                                                                       */
@@ -25,10 +26,6 @@ VOID HpMemCopy (VOID *Dst, CONST VOID *Src, UINTN Len)
 }
 /**
  * @brief Hp Mem Set.
- *
- * @param Dst
- * @param Val
- * @param Len
  */
 VOID HpMemSet (VOID *Dst, UINT8 Val, UINTN Len)
 {
@@ -39,11 +36,6 @@ VOID HpMemSet (VOID *Dst, UINT8 Val, UINTN Len)
 
 /**
  * @brief Mem cmp.
- *
- * @param A
- * @param B
- * @param Len
- * @return
  */
 INTN HpMemCmp (CONST VOID *A, CONST VOID *B, UINTN Len)
 {
@@ -55,9 +47,6 @@ INTN HpMemCmp (CONST VOID *A, CONST VOID *B, UINTN Len)
 }
 /**
  * @brief Hp Str Len A.
- *
- * @param S
- * @return
  */
 UINTN HpStrLenA (CONST CHAR8 *S)
 {
@@ -69,9 +58,6 @@ UINTN HpStrLenA (CONST CHAR8 *S)
 
 /**
  * @brief Str len w.
- *
- * @param S
- * @return
  */
 UINTN HpStrLenW (CONST CHAR16 *S)
 {
@@ -82,9 +68,6 @@ UINTN HpStrLenW (CONST CHAR16 *S)
 }
 /**
  * @brief Lower A.
- *
- * @param c
- * @return
  */
 STATIC CHAR8 LowerA (CHAR8 c)
 {
@@ -93,9 +76,6 @@ STATIC CHAR8 LowerA (CHAR8 c)
 
 /**
  * @brief Lower w.
- *
- * @param c
- * @return
  */
 STATIC CHAR16 LowerW (CHAR16 c)
 {
@@ -103,10 +83,6 @@ STATIC CHAR16 LowerW (CHAR16 c)
 }
 /**
  * @brief Hp Str Cmp A.
- *
- * @param A
- * @param B
- * @return
  */
 INTN HpStrCmpA (CONST CHAR8 *A, CONST CHAR8 *B)
 {
@@ -119,11 +95,6 @@ INTN HpStrCmpA (CONST CHAR8 *A, CONST CHAR8 *B)
 }
 /**
  * @brief Hp Str NCmp A.
- *
- * @param A
- * @param B
- * @param N
- * @return
  */
 INTN HpStrNCmpA (CONST CHAR8 *A, CONST CHAR8 *B, UINTN N)
 {
@@ -135,11 +106,7 @@ INTN HpStrNCmpA (CONST CHAR8 *A, CONST CHAR8 *B, UINTN N)
 }
 
 /**
- * @brief Str icmp a.
- *
- * @param A
- * @param A)
- * @return
+ * @brief Case-insensitive ASCII string comparison.
  */
 INTN HpStrICmpA (CONST CHAR8 *A, CONST CHAR8 *B)
 {
@@ -152,10 +119,6 @@ INTN HpStrICmpA (CONST CHAR8 *A, CONST CHAR8 *B)
 }
 /**
  * @brief Hp Str ICmp W.
- *
- * @param A
- * @param B
- * @return
  */
 INTN HpStrICmpW (CONST CHAR16 *A, CONST CHAR16 *B)
 {
@@ -168,10 +131,6 @@ INTN HpStrICmpW (CONST CHAR16 *A, CONST CHAR16 *B)
 }
 /**
  * @brief Hp Str Cpy A.
- *
- * @param Dst
- * @param DstSize
- * @param Src
  */
 VOID HpStrCpyA (CHAR8 *Dst, UINTN DstSize, CONST CHAR8 *Src)
 {
@@ -184,10 +143,6 @@ VOID HpStrCpyA (CHAR8 *Dst, UINTN DstSize, CONST CHAR8 *Src)
 
 /**
  * @brief Str cpy w.
- *
- * @param Dst
- * @param DstChars
- * @param Src
  */
 VOID HpStrCpyW (CHAR16 *Dst, UINTN DstChars, CONST CHAR16 *Src)
 {
@@ -199,10 +154,6 @@ VOID HpStrCpyW (CHAR16 *Dst, UINTN DstChars, CONST CHAR16 *Src)
 }
 /**
  * @brief Hp Ascii To Wide.
- *
- * @param Dst
- * @param DstChars
- * @param Src
  */
 VOID HpAsciiToWide (CHAR16 *Dst, UINTN DstChars, CONST CHAR8 *Src)
 {
@@ -215,10 +166,6 @@ VOID HpAsciiToWide (CHAR16 *Dst, UINTN DstChars, CONST CHAR8 *Src)
 
 /**
  * @brief Wide to ascii.
- *
- * @param Dst
- * @param DstSize
- * @param Src
  */
 VOID HpWideToAscii (CHAR8 *Dst, UINTN DstSize, CONST CHAR16 *Src)
 {
@@ -230,9 +177,6 @@ VOID HpWideToAscii (CHAR8 *Dst, UINTN DstSize, CONST CHAR16 *Src)
 }
 /**
  * @brief Hp Str Str A.
- *
- * @param H
- * @param N
  */
 CONST CHAR8 *HpStrStrA (CONST CHAR8 *H, CONST CHAR8 *N)
 {
@@ -245,10 +189,6 @@ CONST CHAR8 *HpStrStrA (CONST CHAR8 *H, CONST CHAR8 *N)
 }
 /**
  * @brief Hp Ends With IW.
- *
- * @param S
- * @param Suffix
- * @return
  */
 BOOLEAN HpEndsWithIW (CONST CHAR16 *S, CONST CHAR16 *Suffix)
 {
@@ -259,10 +199,6 @@ BOOLEAN HpEndsWithIW (CONST CHAR16 *S, CONST CHAR16 *Suffix)
 
 /**
  * @brief Parse u64.
- *
- * @param S
- * @param Out
- * @return
  */
 BOOLEAN HpParseU64 (CONST CHAR8 *S, UINT64 *Out)
 {
@@ -296,13 +232,12 @@ BOOLEAN HpParseU64 (CONST CHAR8 *S, UINT64 *Out)
 }
 /**
  * @brief Hp Alloc.
- *
- * @param Size
  */
 VOID *HpAlloc (UINTN Size)
 {
   VOID *p = NULL;
 
+  if (!gHpBS || !gHpRt.BootServices) return NULL;
   return EFI_ERROR (gHpBS->AllocatePool (EfiLoaderData, Size, &p)) ? NULL : p;
 }
 
@@ -315,48 +250,81 @@ VOID *HpAllocZero (UINTN Size)
 }
 /**
  * @brief Hp Free.
- *
- * @param P
  */
 VOID HpFree (VOID *P)
 {
-  if (P) gHpBS->FreePool (P);
+  if (P && gHpBS && gHpRt.BootServices) gHpBS->FreePool (P);
 }
+
+enum { kMaxRuntimeSpans = 64 };
+STATIC HP_RUNTIME_SPAN gRuntimeSpans[kMaxRuntimeSpans];
+STATIC UINTN           gRuntimeSpanCount = 0;
 
 VOID *HpAllocPages (UINTN Pages)
 {
   EFI_PHYSICAL_ADDRESS a = 0;
 
+  if (!gHpBS || !gHpRt.BootServices || Pages == 0) return NULL;
   return EFI_ERROR (gHpBS->AllocatePages (AllocateAnyPages, EfiBootServicesData, Pages, &a)) ? NULL : (VOID *)(UINTN)a;
+}
+
+STATIC VOID *AllocRuntimePagesTagged (UINTN Pages, BOOLEAN HostPrivate)
+{
+  EFI_PHYSICAL_ADDRESS a = 0;
+
+  if (!gHpBS || !gHpRt.BootServices || Pages == 0) return NULL;
+  if (EFI_ERROR (gHpBS->AllocatePages (AllocateAnyPages, EfiRuntimeServicesData, Pages, &a))) return NULL;
+  if (gRuntimeSpanCount < kMaxRuntimeSpans) {
+    gRuntimeSpans[gRuntimeSpanCount].BasePa      = (UINT64)a;
+    gRuntimeSpans[gRuntimeSpanCount].Pages       = (UINT64)Pages;
+    gRuntimeSpans[gRuntimeSpanCount].HostPrivate = HostPrivate;
+    gRuntimeSpanCount++;
+  }
+  return (VOID *)(UINTN)a;
+}
+
+VOID *HpAllocRuntimePages (UINTN Pages)
+{
+  return AllocRuntimePagesTagged (Pages, TRUE);
+}
+
+VOID *HpAllocSharedRuntimePages (UINTN Pages)
+{
+  return AllocRuntimePagesTagged (Pages, FALSE);
+}
+
+UINTN HpRuntimeSpanCount (VOID)
+{
+  return gRuntimeSpanCount;
+}
+
+BOOLEAN HpRuntimeSpanGet (UINTN Index, HP_RUNTIME_SPAN *Out)
+{
+  if (!Out || Index >= gRuntimeSpanCount) return FALSE;
+  *Out = gRuntimeSpans[Index];
+  return TRUE;
 }
 /**
  * @brief Hp Alloc Pages Below4G.
- *
- * @param Pages
  */
 VOID *HpAllocPagesBelow4G (UINTN Pages)
 {
   EFI_PHYSICAL_ADDRESS a = 0xFFFFFFFFULL; /* AllocateMaxAddress: highest acceptable address (UEFI 2.10 7.2) */
+
+  if (!gHpBS || !gHpRt.BootServices || Pages == 0) return NULL;
   return EFI_ERROR (gHpBS->AllocatePages (AllocateMaxAddress, EfiBootServicesData, Pages, &a)) ? NULL
                                                                                                : (VOID *)(UINTN)a;
 }
 
 /**
  * @brief Free pages.
- *
- * @param P
- * @param Pages
  */
 VOID HpFreePages (VOID *P, UINTN Pages)
 {
-  if (P) gHpBS->FreePages ((EFI_PHYSICAL_ADDRESS)(UINTN)P, Pages);
+  if (P && Pages && gHpBS && gHpRt.BootServices) gHpBS->FreePages ((EFI_PHYSICAL_ADDRESS)(UINTN)P, Pages);
 }
 /**
  * @brief Hp Guid Eq.
- *
- * @param A
- * @param B
- * @return
  */
 BOOLEAN HpGuidEq (CONST EFI_GUID *A, CONST EFI_GUID *B)
 {
@@ -372,10 +340,6 @@ VOID *memcpy (VOID *d, CONST VOID *s, UINTN n)
 }
 /**
  * @brief Memmove.
- *
- * @param d
- * @param s
- * @param n
  */
 VOID *memmove (VOID *d, CONST VOID *s, UINTN n)
 {
@@ -391,11 +355,6 @@ VOID *memset (VOID *d, int c, UINTN n)
 
 /**
  * @brief Memcmp.
- *
- * @param a
- * @param b
- * @param n
- * @return
  */
 int memcmp (CONST VOID *a, CONST VOID *b, UINTN n)
 {

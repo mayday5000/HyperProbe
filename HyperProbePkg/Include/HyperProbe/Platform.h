@@ -85,6 +85,39 @@ typedef struct {
 extern HP_PLATFORM_STATUS gHpPlatform;
 extern HP_RUNTIME_CTX gHpRt;
 
+/** Live VTL 0/1 (VSM) & Windows Session Manager tracking snapshot (v118). */
+typedef struct {
+  BOOLEAN VtlDetected;
+  UINT8   CurrentVtl;       /* 0 = VTL 0 (Normal), 1 = VTL 1 (Secure Kernel) */
+  UINT8   VsmMode;          /* 0 = off, 1 = Nested L0, 2 = Bare-Metal L1 */
+  BOOLEAN WindowsDetected;
+  BOOLEAN SessionDetected;  /* TRUE once Windows Session Manager (smss/winlogon/...) runs */
+  UINT32  CurrentSessionId; /* 0 = Session 0 (Services), 1+ = Interactive User Session */
+  CHAR8   SessionProcess[16];
+  UINT64  VtlEnterCount;
+  UINT64  VtlReturnCount;
+  UINT64  VtlImplicitReturnCount;
+  UINT64  SessionSwitchCount;
+  UINT64  Session0To1Count;
+  /* L0 Nested VT-x / SVM shadow tracking (v119) */
+  BOOLEAN NestedActive;
+  BOOLEAN InL2Guest;
+  UINT64  Vtl0SlatRoot;     /* Intel VTL0_EPTP or AMD VTL0_nCR3 */
+  UINT64  Vtl1SlatRoot;     /* Intel VTL1_EPTP or AMD VTL1_nCR3 */
+  UINT32  Vtl0Asid;         /* AMD VMCB12 VTL 0 ASID */
+  UINT32  Vtl1Asid;         /* AMD VMCB12 VTL 1 ASID */
+  UINT64  ReflectedHypercalls;
+  /* Armed VTL / Session breakpoints */
+  BOOLEAN BreakVtl0;
+  BOOLEAN BreakVtl1;
+  BOOLEAN BreakSession0;
+  BOOLEAN BreakSessionCustom;
+  BOOLEAN BreakSessionAny;
+  UINT32  BreakSessionId;
+} HP_VTL_SESSION_CTX;
+
+extern HP_VTL_SESSION_CTX gHpVtlSession;
+
 /**
   Name of HyperProbe's current execution context (UEFI app / VMX root / SVM host).
 

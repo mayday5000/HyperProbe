@@ -20,15 +20,38 @@
  */
 #include "HpCxxBridge.hpp"
 
+namespace {
+constinit HP_CRASH_RECORD g_crash_record{};
+} // namespace
+
+extern "C" VOID HpCrashRecordWrite (UINT32 CpuIndex, UINT64 Vector, UINT64 ErrorCode, UINT64 Rip, UINT64 Rsp,
+                                    UINT64 Cr2, UINT64 Cr3, UINT64 LastExit, CONST CHAR8 *Msg)
+{
+  g_crash_record.Magic          = HP_CRASH_MAGIC;
+  g_crash_record.CpuIndex       = CpuIndex;
+  g_crash_record.Vector         = Vector;
+  g_crash_record.ErrorCode      = ErrorCode;
+  g_crash_record.Rip            = Rip;
+  g_crash_record.Rsp            = Rsp;
+  g_crash_record.Cr2            = Cr2;
+  g_crash_record.Cr3            = Cr3;
+  g_crash_record.LastExitReason = LastExit;
+  HpStrCpyA (g_crash_record.Message, sizeof (g_crash_record.Message), Msg ? Msg : "");
+}
+
+extern "C" CONST HP_CRASH_RECORD *HpCrashRecordGet (VOID)
+{
+  return (g_crash_record.Magic == HP_CRASH_MAGIC) ? &g_crash_record : nullptr;
+}
+
 namespace kstd {
 
 /**
- * @brief  Fatal error: log, then halt this CPU.
- * Context: any; does not allocate. TODO(phase 3): route to the runtime UI's
- *          panic screen and the NV-variable post-mortem log (ShadeBIOS idea).
+ * @brief  Fatal error: record structured crash telemetry, log, then halt this CPU.
  */
 [[noreturn]] void panic (const char *msg) noexcept
 {
+  HpCrashRecordWrite (0, 0xFF, 0, 0, 0, HpAsmReadCr2 (), HpAsmReadCr3 (), 0, msg);
   HP_ERR ("PANIC: %s\n", msg);
 
   for (;;) {
@@ -37,18 +60,11 @@ namespace kstd {
   }
 }
 
-// Allocation backends. Phase 1: UEFI pool/pages via the C helpers (boot
-// services). TODO(phase 2): switch to the host arena after ExitBootServices.
 void *pool_alloc (usize n) noexcept
 {
   return HpAlloc (n);
 }
 
-/**
- * @brief Pool free.
- *
- * @param p
- */
 void pool_free (void *p) noexcept
 {
   if (p) HpFree (p);
@@ -59,12 +75,16 @@ void *page_alloc (usize pages) noexcept
   return HpAllocPages (pages);
 }
 
-/**
- * @brief Page free.
- *
- * @param p
- * @param pages
- */
+void *runtime_page_alloc (usize pages) noexcept
+{
+  return HpAllocRuntimePages (pages);
+}
+
+void *runtime_shared_page_alloc (usize pages) noexcept
+{
+  return HpAllocSharedRuntimePages (pages);
+}
+
 void page_free (void *p, usize pages) noexcept
 {
   if (p) HpFreePages (p, pages);
@@ -75,12 +95,6 @@ void *dma_alloc (usize pages) noexcept
   return HpAllocPagesBelow4G (pages);
 }
 
-/**
- * @brief Dma free.
- *
- * @param p
- * @param pages
- */
 void dma_free (void *p, usize pages) noexcept
 {
   if (p) HpFreePages (p, pages);
@@ -89,12 +103,6 @@ void dma_free (void *p, usize pages) noexcept
 } // namespace kstd
 
 // ---- global new/delete: route to the pool; never throw (returns nullptr) ----
-/**
- * @brief New.
- *
- * @param n
- * @return
- */
 void *operator new (kstd::usize n)
 {
   return kstd::pool_alloc (n);
@@ -105,12 +113,6 @@ void *operator new[] (kstd::usize n)
   return kstd::pool_alloc (n);
 }
 
-/**
- * @brief Delete.
- *
- * @param p
- * @return
- */
 void operator delete (void *p) noexcept
 {
   kstd::pool_free (p);
@@ -121,13 +123,6 @@ void operator delete[] (void *p) noexcept
   kstd::pool_free (p);
 }
 
-/**
- * @brief Delete.
- *
- * @param p
- * @param kstd::usize
- * @return
- */
 void operator delete (void *p, kstd::usize) noexcept
 {
   kstd::pool_free (p);
@@ -145,14 +140,6 @@ extern "C" {
   kstd::panic ("pure virtual call");
 }
 /// atexit registration: HyperProbe never exits through a C++ runtime; ignore.
-/**
- * @brief __cxa_atexit.
- *
- * @param )
- * @param void
- * @param void
- * @return
- */
 int __cxa_atexit (void (*) (void *), void *, void *)
 {
   return 0;

@@ -30,7 +30,7 @@ enum class Status : u8 {
   timeout,          ///< bounded poll expired                     -> EFI_TIMEOUT
   access_denied,    ///< locked by firmware (FEATURE_CONTROL, VM_CR)-> EFI_ACCESS_DENIED
   device_error,     ///< VMfailValid/VMfailInvalid, SMU error     -> EFI_DEVICE_ERROR
-  not_implemented,  ///< TODO(phase N) stub                       -> EFI_UNSUPPORTED
+  not_implemented,  ///< Gated path -> EFI_UNSUPPORTED
 };
 
 /// Human-readable name for logs and the UI.

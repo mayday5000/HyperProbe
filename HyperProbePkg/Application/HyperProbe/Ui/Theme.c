@@ -30,11 +30,6 @@ CONST HP_UI_RGB gHpPalette[HpColCount] = {
     {15, 23, 42, 234, 0, "popup_bg"},    /* #0F172A */
 };
 
-/**
- * @brief Hp Font Lookup.
- *
- * @param Cp
- */
 CONST UINT8 *HpFontLookup (UINT16 Cp)
 {
   UINTN lo = 0, hi = gHpFont8x16Count; /* table is sorted for ASCII+most; linear fallback */

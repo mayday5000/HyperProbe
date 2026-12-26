@@ -101,13 +101,32 @@ struct Vmcb {
 #pragma pack(pop)
 
 static_assert (sizeof (Vmcb) == 0x1000);
+static_assert (__builtin_offsetof (Vmcb, control.guest_asid) == 0x058);
 static_assert (__builtin_offsetof (Vmcb, control.ncr3) == 0x0B0);
+static_assert (__builtin_offsetof (Vmcb, control.vmcb_clean) == 0x0C0);
 static_assert (__builtin_offsetof (Vmcb, control.nrip) == 0x0C8);
+static_assert (__builtin_offsetof (Vmcb, state.gs) + 8 == 0x458);
 static_assert (__builtin_offsetof (Vmcb, state.efer) == 0x4D0);
+static_assert (__builtin_offsetof (Vmcb, state.cr3) == 0x550);
 static_assert (__builtin_offsetof (Vmcb, state.rip) == 0x578);
 static_assert (__builtin_offsetof (Vmcb, state.rsp) == 0x5D8);
 static_assert (__builtin_offsetof (Vmcb, state.rax) == 0x5F8);
 static_assert (__builtin_offsetof (Vmcb, state.g_pat) == 0x668);
+
+namespace clean { // VMCB Clean Bits (APM Vol.2 §15.15.3, VMCB offset 0C0h)
+inline constexpr u64 Intercepts = bit (0);
+inline constexpr u64 Iopm       = bit (1);
+inline constexpr u64 Asid       = bit (2);
+inline constexpr u64 Tpr        = bit (3);
+inline constexpr u64 Np         = bit (4); ///< Nested paging / nCR3 / gPAT
+inline constexpr u64 Crx        = bit (5); ///< CR0 / CR3 / CR4 / EFER
+inline constexpr u64 Drx        = bit (6);
+inline constexpr u64 Dt         = bit (7);
+inline constexpr u64 Seg        = bit (8);
+inline constexpr u64 Cr2        = bit (9);
+inline constexpr u64 Lbr        = bit (10);
+inline constexpr u64 Avic       = bit (11);
+} // namespace clean
 
 namespace misc1 { // intercept_misc1 bits (APM 15.13, VMCB offset 00Ch)
 inline constexpr u32 Intr = u32 (bit (0)), Nmi = u32 (bit (1)), Init = u32 (bit (3)), Cpuid = u32 (bit (18));

@@ -296,7 +296,7 @@ def _write_boot(f, g: FatGeometry, label: str, hidden: int, volid: int, nxt: int
         bs,
         0,
         b"\xeb\x58\x90" if g.fat_type == 32 else b"\xeb\x3c\x90",
-        b"BOOTSCPE",
+        b"HYPPROBE",
         SECTOR,
         g.spc,
         g.reserved,

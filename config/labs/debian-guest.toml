@@ -1,0 +1,17 @@
+# Debian guest lab. Fetch the image with scripts/labs/fetch-debian.sh,
+# then boot it with scripts/labs/run-lab.sh debian.
+[boot]
+default = "debian-iso"
+timeout = 5
+tui = false
+
+[vmm]
+backend = "auto"
+
+[target.debian-iso]
+kind = "iso"
+path = "_out/labs/debian-mini.iso"
+
+[debug]
+log_level = "info"
+log_sinks = ["conout", "serial"]

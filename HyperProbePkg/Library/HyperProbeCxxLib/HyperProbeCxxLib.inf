@@ -25,21 +25,54 @@
   Core/StageMachine.cpp
   Core/SelfTest.cpp
   Debug/BreakPolicy.cpp
+  Debug/GdbStub.hpp
+  Debug/GdbStub.cpp
+  Debug/LinuxKernelDebug.hpp
+  Debug/SecureBootPolicy.hpp
+  Debug/WindowsKernelDebug.hpp
   Parsers/PeImage.hpp
   Parsers/PeImage.cpp
   Parsers/ParsersCApi.cpp
   Vmm/ArchGuards.hpp
   Vmm/Backend.hpp
   Vmm/ExitDispatch.hpp
+  Vmm/InstrLen.hpp
+  Vmm/SegmentDesc.hpp
+  Vmm/SlatTables.hpp
   Vmm/HostCpu.cpp
   Vmm/SvmBackend.hpp
   Vmm/SvmBackend.cpp
   Vmm/SvmDefs.hpp
   Vmm/VmcsBuilder.hpp
   Vmm/VmmCore.cpp
+  Vmm/VmmPolicy.hpp
   Vmm/VmxBackend.hpp
   Vmm/VmxBackend.cpp
   Vmm/VmxDefs.hpp
+  Vmm/NestedVirt.hpp
+  Vmm/VtlSessionTracker.hpp
+  Ui/UiFacade.cpp
+  Ui/UiModel.hpp
+  Ui/UiHelp.hpp
+  Ui/Disasm.hpp
+  Ui/DisasmView.hpp
+  Ui/ShellPanel.hpp
+  Ui/SystemInfo.hpp
+  Ui/SmramAnalyzer.hpp
+  Ui/SmramPanel.hpp
+  Ui/NtInspector.hpp
+  Ui/NtStructs.hpp
+  Ui/FsBrowser.hpp
+  Ui/BiosSelect.hpp
+  Ui/RebootMenu.hpp
+  Ui/SmmCommands.hpp
+  Ui/WindbgCommands.hpp
+  SecureBoot/BcdAnalyzer.hpp
+  SecureBoot/BcdParse.hpp
+  SecureBoot/DbAnalyzer.hpp
+  SecureBoot/EspBootBinaries.hpp
+  SecureBoot/NvramKeys.hpp
+  Platform/AmdSmmFeatures.hpp
 
 [Packages]
   MdePkg/MdePkg.dec

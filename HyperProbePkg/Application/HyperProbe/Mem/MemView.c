@@ -12,6 +12,7 @@
   Author: Damian Andres Ulanowicz
 **/
 #include <HyperProbe/MemView.h>
+#include <HyperProbe/Vmm.h>
 
 /* -------------------------------------------------------------------------- */
 /* Small helpers                                                              */
@@ -83,12 +84,6 @@ STATIC UINT64 CanonicalAddress(UINT64 va, BOOLEAN la57)
 /* -------------------------------------------------------------------------- */
 /**
  * @brief Read physical memory under the UEFI identity mapping.
- *
- * @param Self
- * @param Pa
- * @param Buf
- * @param Len
- * @return
  */
 STATIC BOOLEAN HostRead(HP_MEM_ACCESSOR *Self, UINT64 Pa, VOID *Buf, UINTN Len)
 {
@@ -111,25 +106,50 @@ STATIC BOOLEAN HostRead(HP_MEM_ACCESSOR *Self, UINT64 Pa, VOID *Buf, UINTN Len)
         return FALSE;
     }
 
-    /* UEFI phase 1: virtual address == physical address. */
-    HpMemCopy(Buf, (VOID *)(UINTN)Pa, Len);
-    return TRUE;
+    /* Fault-safe copy via __hp_extable (returns FALSE on unmapped hole instead of #PF). */
+    return HpSafeCopy(Buf, (CONST VOID *)(UINTN)Pa, Len);
 }
 
 HP_MEM_ACCESSOR gHpHostIdentityAccessor = { HostRead, NULL };
+
+STATIC BOOLEAN GuestRead(HP_MEM_ACCESSOR *Self, UINT64 Gpa, VOID *Buf, UINTN Len)
+{
+    UINT8 *dst = (UINT8 *)Buf;
+    UINTN  off = 0;
+
+    (VOID)Self;
+    if (!Buf) return FALSE;
+    while (off < Len) {
+        UINT64 cur = Gpa + off;
+        UINT64 hpa = 0;
+        UINTN  chunk = 4096u - (UINTN)(cur & 0xFFFu);
+        if (chunk > Len - off) chunk = Len - off;
+        if (!HpSlatTranslateGpa(cur, &hpa)) return FALSE;
+        if (!HpSafeCopy(dst + off, (CONST VOID *)(UINTN)hpa, chunk)) return FALSE;
+        off += chunk;
+    }
+    return TRUE;
+}
+
+VOID HpGuestMemAccessorInit(OUT HP_MEM_ACCESSOR *Out)
+{
+    if (!Out) return;
+    Out->ReadPhys = GuestRead;
+    Out->Ctx      = NULL;
+}
 
 /* -------------------------------------------------------------------------- */
 /* Hex dump                                                                   */
 /* -------------------------------------------------------------------------- */
 /**
- * @brief Append a hex byte or padding to a dump line.
+ * @brief Append a hex byte or blank padding to a dump line buffer.
  *
- * @param line
- * @param capacity
- * @param pos
- * @param present
- * @param value
- * @param (present
+ * @param line       Output buffer.
+ * @param capacity   Size of line buffer in bytes.
+ * @param pos        Current write offset (updated in place).
+ * @param present    TRUE if value is valid, FALSE to emit blank padding.
+ * @param value      Byte value to format when present is TRUE.
+ * @param separator  Trailing separator string (e.g. " ").
  */
 STATIC VOID HexAppendByte(CHAR8 *line,
                             UINTN capacity,
@@ -147,11 +167,6 @@ STATIC VOID HexAppendByte(CHAR8 *line,
 
 /**
  * @brief Dump a physical range as hex and ASCII.
- *
- * @param M
- * @param Pa
- * @param Len
- * @param Base
  */
 VOID HpHexDump(HP_MEM_ACCESSOR *M, UINT64 Pa, UINTN Len, UINT64 Base)
 {
@@ -202,12 +217,6 @@ VOID HpHexDump(HP_MEM_ACCESSOR *M, UINT64 Pa, UINTN Len, UINT64 Base)
 /* -------------------------------------------------------------------------- */
 /**
  * @brief Fold one page-table entry into the running permission bits.
- *
- * @param entry
- * @param mode
- * @param rw
- * @param user
- * @param nx
  */
 STATIC VOID AccumulatePermissions(UINT64 entry,
                                     CONST HP_PAGING_MODE *mode,
@@ -243,13 +252,6 @@ STATIC BOOLEAN IsLeafEntry(UINT8 level, UINT64 entry)
 
 /**
  * @brief Walk the page tables for one virtual address.
- *
- * @param M
- * @param Cr3
- * @param Mode
- * @param Va
- * @param W
- * @return
  */
 BOOLEAN HpPageWalk(HP_MEM_ACCESSOR *M,
                    UINT64 Cr3,
@@ -326,8 +328,6 @@ BOOLEAN HpPageWalk(HP_MEM_ACCESSOR *M,
 
 /**
  * @brief Print a page-walk result.
- *
- * @param W
  */
 VOID HpPageWalkPrint(CONST HP_WALK *W)
 {
@@ -537,13 +537,6 @@ STATIC VOID WalkTable(HP_MEM_ACCESSOR *M,
 
 /**
  * @brief Dump the guest page map over a VA window.
- *
- * @param M
- * @param Cr3
- * @param Mode
- * @param VaStart
- * @param VaEnd
- * @param KernelHalfOnly
  */
 VOID HpPageMapDump(HP_MEM_ACCESSOR *M,
                    UINT64 Cr3,
@@ -581,7 +574,6 @@ VOID HpPageMapDump(HP_MEM_ACCESSOR *M,
 
 /**
  * @brief Dump the UEFI memory map.
- *
  */
 VOID HpUefiMemMapDump(VOID)
 {

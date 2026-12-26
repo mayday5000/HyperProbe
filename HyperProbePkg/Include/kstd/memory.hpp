@@ -23,9 +23,13 @@ namespace kstd {
 /// Byte-granular allocation (UEFI pool / host arena). Returns nullptr on failure.
 void *pool_alloc (usize bytes) noexcept;
 void pool_free (void *p) noexcept;
-/// 4 KiB page allocation (VMXON/VMCS/VMCB/EPT tables need page alignment).
+/// 4 KiB page allocation (boot-services scratch).
 void *page_alloc (usize pages) noexcept;
 void page_free (void *p, usize pages) noexcept;
+/// Persistent 4 KiB page allocation (EfiRuntimeServicesData: survives ExitBootServices, host-private).
+void *runtime_page_alloc (usize pages) noexcept;
+/// Persistent 4 KiB page allocation shared with guest (survives ExitBootServices, NOT SLAT-cloaked).
+void *runtime_shared_page_alloc (usize pages) noexcept;
 /// Physically contiguous, below-4G, uncached-capable buffer for device DMA.
 void *dma_alloc (usize pages) noexcept;
 void dma_free (void *p, usize pages) noexcept;

@@ -1,0 +1,18 @@
+# EFI-stub lab: VirtOn goes straight to GuestEarlyKernel.
+# Used by scripts/labs/run-lab.sh efi-stub and by the host stage tests.
+[boot]
+default = "efi-stub"
+timeout = 1
+tui = false
+
+[vmm]
+backend = "auto"
+hide_hypervisor = false
+
+[target.efi-stub]
+kind = "kernel"
+kernel = '\\EFI\\Linux\\vmlinuz'
+cmdline = "console=ttyS0"
+
+[debug]
+break_on_kernel_entry = false

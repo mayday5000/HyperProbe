@@ -14,6 +14,7 @@ import re
 from typing import Any, Dict, List, Tuple
 
 KINDS = {"iso", "efi", "kernel", "wic", "img", "fit", "uboot", "dtb", "qemu", "remote", "sim", "petalinux"}
+VALID_ARCHES = {"x86_64", "x64", "i386", "aarch64", "arm64", "armv7", "riscv64", "riscv32"}
 #: [target.*] kind = "petalinux": mode -> required transport
 PETALINUX_MODES = {"qemu": "gdb", "board": "uart+jtag"}
 NATIVE_KINDS = {"iso", "efi", "kernel"}
@@ -141,15 +142,35 @@ def _validate_petalinux(name: str, t: Dict[str, Any]) -> List[str]:
 
 def validate(cfg: Dict[str, Any]) -> Tuple[List[str], List[str]]:
     errors, warnings = [], []
+    boot = cfg.get("boot") or {}
+    boot_arch = boot.get("target_arch") or boot.get("arch")
+    if boot_arch is not None and (not isinstance(boot_arch, str) or boot_arch.lower() not in VALID_ARCHES):
+        errors.append("[boot].target_arch = %r: expected one of %s" % (boot_arch, "|".join(sorted(VALID_ARCHES))))
+    boot_file = boot.get("target_file") or boot.get("file")
+    if boot_file is not None:
+        if not isinstance(boot_file, str):
+            errors.append("[boot].target_file must be a string path (e.g. 'fs0:\\EFI\\BOOT\\BOOTX64.EFI')")
+        elif boot_file and "\\" in boot_file and not re.match(r"^(fs\d+:)?\\", boot_file):
+            warnings.append("[boot].target_file = %r: firmware paths should start with \\ or fsN:\\" % boot_file)
+    bios_image = boot.get("bios_image") or boot.get("bios")
+    if bios_image is not None and not isinstance(bios_image, str):
+        errors.append("[boot].bios_image must be a string path (host .fd path or 'fsN:\\path\\bios.fd')")
+    host = cfg.get("host") or {}
+    for hk in ("ovmf_code", "ovmf_vars"):
+        hv = host.get(hk)
+        if hv is not None and not isinstance(hv, str):
+            errors.append("[host].%s must be a string file path" % hk)
     ts = targets(cfg)
-    default = (cfg.get("boot") or {}).get("default", "")
-    if default and default not in ts:
+    default = boot.get("default", "")
+    if default and default not in ts and not (default == "attached" and boot_file):
         errors.append("[boot].default = %r has no [target.%s] section" % (default, default))
-    elif default and not ts[default]["native"]:
+    elif default and default in ts and not ts[default]["native"]:
         warnings.append("default target %r is not natively bootable by HyperProbe.efi; the TUI will be shown" % default)
     for n, t in ts.items():
         if t["kind"] not in KINDS:
             errors.append("[target.%s] unknown kind %r" % (n, t["kind"]))
+        if not isinstance(t["arch"], str) or t["arch"].lower() not in VALID_ARCHES:
+            errors.append("[target.%s] unknown arch %r (expected %s)" % (n, t["arch"], "|".join(sorted(VALID_ARCHES))))
         if t["kind"] == "petalinux":
             errors += _validate_petalinux(n, t)
         if t["kind"] == "kernel" and not t.get("kernel"):
@@ -168,6 +189,13 @@ def validate(cfg: Dict[str, Any]) -> Tuple[List[str], List[str]]:
         )
     if vmm.get("backend", "auto") not in ("auto", "svm", "vmx", "off"):
         errors.append("[vmm].backend must be auto|svm|vmx|off")
+    if vmm.get("vsm_mode", "auto") not in ("auto", "l0", "l1", "off"):
+        errors.append("[vmm].vsm_mode must be auto|l0|l1|off")
+    if vmm.get("evmcs_mode", "disable") not in ("disable", "parse"):
+        errors.append("[vmm].evmcs_mode must be disable|parse")
+    for k in ("nested_virt", "nested_vmx"):
+        if k in vmm and not isinstance(vmm[k], bool):
+            errors.append("[vmm].%s must be true|false" % k)
     ui = cfg.get("ui") or {}
     if ui.get("mode", "auto") not in ("auto", "always", "never"):
         errors.append("[ui].mode must be auto|always|never")
@@ -200,6 +228,8 @@ BREAK_RULES = {
     "ring_1": (r"^(off|vmm-launch|exit:\"?[a-z0-9_,\- ]+\"?)$", 'off | vmm-launch | exit:"cpuid,msr,ept-violation"'),
     "ring_2": (r"^(off|sw-smi|smi:(0x)?[0-9a-fA-F]{1,2}|smm-entry)$", "off | sw-smi | smi:0xNN | smm-entry"),
     "ring_3": (r"^(off|me-psp-access)$", "off | me-psp-access"),
+    "vtl": (r"^(off|vtl:(0|1|any))$", "off | vtl:0 | vtl:1 | vtl:any"),
+    "session": (r"^(off|session:([0-9]{1,5}|any))$", "off | session:0 | session:1 | session:<N> | session:any"),
 }
 EXIT_NAMES = {
     "cpuid",
@@ -230,7 +260,7 @@ def validate_break(br: Dict[str, Any], runner: str = "") -> Tuple[List[str], Lis
     errors, warnings = [], []
     for k, v in br.items():
         if k not in BREAK_RULES:
-            errors.append("[break] unknown key %r (ring3, ring0, ring_1, ring_2, ring_3)" % k)
+            errors.append("[break] unknown key %r (ring3, ring0, ring_1, ring_2, ring_3, vtl, session)" % k)
             continue
         rx, grammar = BREAK_RULES[k]
         if not isinstance(v, str) or not re.match(rx, v):

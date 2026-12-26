@@ -14,6 +14,7 @@ Defaults chosen for hypervisor development:
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import socket
 import subprocess
@@ -21,7 +22,7 @@ import tempfile
 import time
 from typing import Dict, List, Optional
 
-from . import ovmfvars
+from . import config, fatimg, gpt, ovmfvars
 from .util import die, first_existing, is_wsl, log, which
 
 WIN_QEMU = [r"C:\Program Files\qemu", "/mnt/c/Program Files/qemu"]
@@ -75,7 +76,111 @@ def _srv(ver) -> str:
     return "server=on,wait=off" if ver >= (6, 0) else "server,nowait"
 
 
+def _read_fat_image_file(img_path: str, inner_path: str) -> bytes:
+    """Read a file from a GPT+ESP or raw FAT disk image."""
+    with open(img_path, "rb") as f:
+        esp = gpt.find_esp(f)
+        off = esp[0] if esp else 0
+        reader = fatimg.FatReader(f, off)
+        return reader.read(inner_path)
+
+
+def _load_cfg_for_qemu(opts: Dict) -> tuple:
+    """Load hyperprobe.toml from --config or from EFI/HyperProbe/hyperprobe.toml inside --esp."""
+    cfg_path = opts.get("config")
+    if cfg_path and os.path.exists(cfg_path):
+        return config.load(cfg_path), os.path.dirname(os.path.abspath(cfg_path))
+    esp = opts.get("esp")
+    if esp and os.path.exists(esp):
+        for candidate in ("/EFI/HyperProbe/hyperprobe.toml", "/hyperprobe.toml"):
+            try:
+                raw = _read_fat_image_file(esp, candidate)
+                return config.loads(raw.decode("utf-8-sig")), os.path.dirname(os.path.abspath(esp))
+            except Exception:
+                continue
+    return {}, None
+
+
+def resolve_bios_from_config(opts: Dict) -> Dict:
+    """Resolve BIOS firmware paths ([boot].bios_image / [host].ovmf_code / [host].ovmf_vars).
+
+    Precedence:
+      1. Explicit CLI --bios / --ovmf-code / --ovmf-vars in opts.
+      2. [boot].bios_image (host path, or 'fsN:\\path' extracted from --esp / --disk).
+      3. [host].ovmf_code / [host].ovmf_vars when present on the host.
+      4. Auto-discovered system OVMF in build_cmd().
+    """
+    out = dict(opts)
+    cfg, cfg_dir = _load_cfg_for_qemu(out)
+    if not cfg:
+        return out
+
+    boot = cfg.get("boot") or {}
+    host = cfg.get("host") or {}
+    workdir = out.get("workdir") or "."
+    secboot = bool(out.get("secure_boot"))
+    smm = secboot or bool(out.get("smm"))
+
+    if not out.get("ovmf_code"):
+        bios_spec = (boot.get("bios_image") or boot.get("bios") or "").strip()
+        if bios_spec:
+            m = re.match(r"^(?:fs(\d+):)?\\(.+)$", bios_spec, re.I)
+            if m:
+                vol_idx = int(m.group(1)) if m.group(1) is not None else 0
+                rel_path = "/" + m.group(2).replace("\\", "/")
+                images: List[Optional[str]] = [out.get("esp")] + list(out.get("disks") or [])
+                img_path = images[vol_idx] if vol_idx < len(images) else None
+                if not img_path or not os.path.exists(img_path):
+                    die("[boot].bios_image=%r refers to fs%d:, but no matching --esp/--disk image was given" % (bios_spec, vol_idx))
+                try:
+                    blob = _read_fat_image_file(img_path, rel_path)
+                except Exception as exc:
+                    die("[boot].bios_image=%r could not be read from %s: %s" % (bios_spec, img_path, exc))
+                os.makedirs(workdir, exist_ok=True)
+                extracted = os.path.join(workdir, "bios_override.fd")
+                with open(extracted, "wb") as f:
+                    f.write(blob)
+                log("extracted [boot].bios_image %s -> %s (%d bytes)" % (bios_spec, extracted, len(blob)))
+                out["ovmf_code"] = extracted
+            else:
+                cand = os.path.expanduser(bios_spec)
+                if not os.path.isabs(cand) and cfg_dir and not os.path.exists(cand):
+                    alt = os.path.join(cfg_dir, cand)
+                    if os.path.exists(alt):
+                        cand = alt
+                if not os.path.exists(cand):
+                    die("[boot].bios_image not found on host: %s" % bios_spec)
+                log("using [boot].bios_image: %s" % cand)
+                out["ovmf_code"] = cand
+        else:
+            host_code = (host.get("ovmf_code") or "").strip()
+            if host_code:
+                cand = os.path.expanduser(host_code)
+                if os.path.exists(cand):
+                    is_secboot_fw = "secboot" in os.path.basename(cand).lower()
+                    if smm or not is_secboot_fw:
+                        log("using [host].ovmf_code: %s" % cand)
+                        out["ovmf_code"] = cand
+                    else:
+                        log("skipping [host].ovmf_code (%s): requires SMM/secboot variant" % cand)
+
+    if not out.get("ovmf_vars"):
+        host_vars = (host.get("ovmf_vars") or "").strip()
+        if host_vars:
+            cand = os.path.expanduser(host_vars)
+            if os.path.exists(cand):
+                os.makedirs(workdir, exist_ok=True)
+                run_vars = os.path.join(workdir, "OVMF_VARS.cfg.fd")
+                if not os.path.exists(run_vars):
+                    shutil.copyfile(cand, run_vars)
+                log("using [host].ovmf_vars template: %s -> %s" % (cand, run_vars))
+                out["ovmf_vars"] = run_vars
+
+    return out
+
+
 def build_cmd(opts: Dict) -> List[str]:
+    opts = resolve_bios_from_config(opts)
     arch = opts.get("arch", "x86_64")
     qemu = opts.get("qemu") or find_qemu(arch)
     if not qemu:

@@ -31,9 +31,9 @@ public:
    *         (disabled+locked in IA32_FEATURE_CONTROL, SDM 23.7).
    */
   Result<> probe (const HP_CPU_INFO &c) const noexcept;
-  /// VMXON + VMCLEAR/VMPTRLD for @p v. TODO(phase 2).
+  /// VMXON + VMCLEAR/VMPTRLD for @p v. Gated.
   Result<> enable (Vcpu &v) noexcept;
-  /// Fill the VMCS from the current CPU and VMLAUNCH in place. TODO(phase 2).
+  /// Fill the VMCS from the current CPU and VMLAUNCH in place. Gated.
   Result<> launch (Vcpu &v) noexcept;
 
   void read_state (Vcpu &v, HP_GUEST_STATE &s) noexcept;

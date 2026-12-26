@@ -1,0 +1,13 @@
+# NVRAM key stores lab. K opens PK, KEK, db, dbx for export or replace.
+[boot]
+default = "nvram-keys"
+timeout = 3
+tui = true
+
+[target.nvram-keys]
+kind = "efi"
+path = "\\EFI\\BOOT\\BOOTX64.EFI"
+
+[secureboot]
+audit = true
+watch_vars = true

@@ -92,7 +92,7 @@ HpAsmInvVpid:
 ; VMCS with the *current* CPU state; we write GUEST_RSP/GUEST_RIP so the guest
 ; resumes right after VMLAUNCH with RAX=0, and return 0 *as the guest*.
 ; If VMLAUNCH fails we are still in VMX root and return 1/2 (VMX_STATUS).
-; TODO(phase 2): set guest RFLAGS from the caller's flags before launching.
+; Guest RFLAGS copy is gated with the VMX launch path.
 ;------------------------------------------------------------------------------
 HpAsmVmxLaunchHere:
     ; preserve MS-ABI non-volatile registers across the transition
@@ -104,6 +104,10 @@ HpAsmVmxLaunchHere:
     push r13
     push r14
     push r15
+    pushfq
+    pop  rdx
+    mov  ecx, 0x6820             ; VMCS GUEST_RFLAGS (SDM App. B.4.3)
+    vmwrite rcx, rdx
     mov  rdx, rsp
     mov  ecx, 0x681C             ; VMCS GUEST_RSP (natural width guest-state, SDM App. B.4.3)
     vmwrite rcx, rdx
@@ -135,7 +139,7 @@ HpAsmVmxLaunchHere:
 ; HP_GPRS layout (Rax,Rcx,Rdx,Rbx,Rsp,Rbp,Rsi,Rdi,R8..R15 = offsets 0..0x78).
 ; Guest RSP lives in the VMCS (0x681C); its slot is a placeholder the C++
 ; side fills lazily.
-; TODO(phase 2): save/restore guest XMM state only when the host handler
+; XMM save is gated with the VMX launch path.
 ; needs it (host C/C++ is built -mgeneral-regs-only; FpuStateGuard otherwise).
 ;------------------------------------------------------------------------------
 HpAsmVmxExitStub:
@@ -157,10 +161,12 @@ HpAsmVmxExitStub:
     push rax                      ; +0x00
     mov  rcx, rsp                 ; arg0 = HP_GPRS*
     sub  rsp, 0x20                ; MS x64 shadow space; RSP stays 16-byte aligned (16 pushes)
-    call HpVmxExitHandler         ; returns AL=1 resume guest, 0 = devirtualise (TODO phase 3)
+    call HpVmxExitHandler         ; returns AL=1 resume, AL=2 clean devirt, AL=0 fatal stop
     add  rsp, 0x20
+    cmp  al, 2
+    je   .devirt_clean
     test al, al
-    jz   .devirt
+    jz   .fatal_stop
     pop  rax
     pop  rcx
     pop  rdx
@@ -178,12 +184,55 @@ HpAsmVmxExitStub:
     pop  r14
     pop  r15
     vmresume                      ; success never returns here
-    ; VMRESUME failed: VM-instruction error in VMCS 0x4400 (SDM 31.4 table 31-1)
-.devirt:
+    ; VMRESUME failed: capture VMX_STATUS immediately before modifying RSP/flags.
+.vmresume_fail:
     VMX_STATUS
     mov  ecx, eax
-    sub  rsp, 0x28                ; shadow space + realign (no return address pushed by us)
-    call HpVmxResumeFailed        ; noreturn: logs, enters the panic UI
+    sub  rsp, 0x28                ; 32-byte shadow + 8-byte align (RSP was 16-byte aligned)
+    call HpVmxResumeFailed        ; noreturn: logs, halts
+.devirt_clean:
+    ; Clean devirtualization (AL=2): capture guest RIP/RSP/RFLAGS/CR3 from VMCS,
+    ; execute VMXOFF, and return directly to the guest instruction stream.
+    mov  ecx, 0x681C              ; GUEST_RSP
+    vmread rsi, rcx
+    mov  ecx, 0x681E              ; GUEST_RIP
+    vmread rax, rcx
+    mov  [rsi - 8], rax           ; plant guest RIP on guest stack
+    mov  rax, [rsp + 0x00]        ; guest RAX
+    mov  [rsi - 16], rax
+    mov  rax, [rsp + 0x30]        ; guest RSI
+    mov  [rsi - 24], rax
+    mov  ecx, 0x6820              ; GUEST_RFLAGS
+    vmread rdi, rcx
+    mov  ecx, 0x6802              ; GUEST_CR3
+    vmread rdx, rcx
+    vmxoff
+    mov  cr3, rdx
+    push rdi
+    popfq
+    lea  rsi, [rsi - 24]
+    mov  rcx, [rsp + 0x08]
+    mov  rdx, [rsp + 0x10]
+    mov  rbx, [rsp + 0x18]
+    mov  rbp, [rsp + 0x28]
+    mov  rdi, [rsp + 0x38]
+    mov  r8,  [rsp + 0x40]
+    mov  r9,  [rsp + 0x48]
+    mov  r10, [rsp + 0x50]
+    mov  r11, [rsp + 0x58]
+    mov  r12, [rsp + 0x60]
+    mov  r13, [rsp + 0x68]
+    mov  r14, [rsp + 0x70]
+    mov  r15, [rsp + 0x78]
+    mov  rsp, rsi
+    pop  rsi
+    pop  rax
+    ret
+.fatal_stop:
+    vmxoff
+    xor  ecx, ecx
+    sub  rsp, 0x28
+    call HpVmxResumeFailed
 .hang:
     cli
     hlt

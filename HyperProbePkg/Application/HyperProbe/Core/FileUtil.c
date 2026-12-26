@@ -17,9 +17,6 @@ STATIC UINTN DpNodeLen (CONST EFI_DEVICE_PATH_PROTOCOL *N)
 
 /**
  * @brief Dp is end.
- *
- * @param N
- * @return
  */
 STATIC BOOLEAN DpIsEnd (CONST EFI_DEVICE_PATH_PROTOCOL *N)
 {
@@ -27,9 +24,6 @@ STATIC BOOLEAN DpIsEnd (CONST EFI_DEVICE_PATH_PROTOCOL *N)
 }
 /**
  * @brief Dp Size.
- *
- * @param Dp
- * @return
  */
 STATIC UINTN DpSize (CONST EFI_DEVICE_PATH_PROTOCOL *Dp)
 {
@@ -48,11 +42,6 @@ STATIC UINTN DpSize (CONST EFI_DEVICE_PATH_PROTOCOL *Dp)
 
 /**
  * @brief Hp Get Boot Volume.
- *
- * @param Device
- * @param ImageDir
- * @param DirChars
- * @return
  */
 EFI_STATUS HpGetBootVolume (OUT EFI_HANDLE *Device, OUT CHAR16 *ImageDir, IN UINTN DirChars)
 {
@@ -72,11 +61,6 @@ EFI_STATUS HpGetBootVolume (OUT EFI_HANDLE *Device, OUT CHAR16 *ImageDir, IN UIN
     if (DpNodeLen (nd) < 4) break;
     if (nd->Type == MEDIA_DEVICE_PATH && nd->SubType == MEDIA_FILEPATH_DP) {
       CONST CHAR16 *s = (CONST CHAR16 *)(p + 4);
-/**
- * @brief Dp Node Len.
- *
- * @param nd
- */
       UINTN chars = (DpNodeLen (nd) - 4) / 2;
 
       for (i = 0; i < chars && s[i] && n + 1 < DirChars; i++) ImageDir[n++] = s[i];
@@ -97,12 +81,21 @@ EFI_STATUS HpGetBootVolume (OUT EFI_HANDLE *Device, OUT CHAR16 *ImageDir, IN UIN
   return EFI_SUCCESS;
 }
 
+VOID HpConnectAllControllers (VOID)
+{
+  EFI_HANDLE *hs = NULL;
+  UINTN       count = 0, i;
+
+  if (!gHpBS || !gHpBS->ConnectController) return;
+  if (EFI_ERROR (gHpBS->LocateHandleBuffer (AllHandles, NULL, NULL, &count, &hs)) || !hs) return;
+  for (i = 0; i < count; i++) {
+    gHpBS->ConnectController (hs[i], NULL, NULL, TRUE);
+  }
+  HpFree (hs);
+}
+
 /**
  * @brief Hp Enumerate Volumes.
- *
- * @param Vols
- * @param Max
- * @return
  */
 UINTN HpEnumerateVolumes (OUT HP_VOLUME *Vols, IN UINTN Max)
 {
@@ -114,11 +107,6 @@ UINTN HpEnumerateVolumes (OUT HP_VOLUME *Vols, IN UINTN Max)
     HP_VOLUME *v = &Vols[out];
     EFI_FILE_PROTOCOL *root = NULL;
     UINT8 infoBuf[512];
-/**
- * @brief Sizeof.
- *
- * @param infoBuf
- */
     UINTN sz = sizeof (infoBuf);
 
     HpMemSet (v, 0, sizeof (*v));
@@ -149,12 +137,6 @@ UINTN HpEnumerateVolumes (OUT HP_VOLUME *Vols, IN UINTN Max)
  * "\x.iso" or "x.iso" -> boot volume.                                          */
 /**
  * @brief Resolve path.
- *
- * @param Spec
- * @param Volume
- * @param Path
- * @param PathChars
- * @return
  */
 EFI_STATUS HpResolvePath (IN CONST CHAR16 *Spec, OUT EFI_HANDLE *Volume, OUT CHAR16 *Path, IN UINTN PathChars)
 {
@@ -190,13 +172,6 @@ EFI_STATUS HpResolvePath (IN CONST CHAR16 *Spec, OUT EFI_HANDLE *Volume, OUT CHA
 
 /**
  * @brief Hp Read File.
- *
- * @param Volume
- * @param Path
- * @param Data
- * @param Size
- * @param Type
- * @return
  */
 EFI_STATUS HpReadFile (IN EFI_HANDLE Volume, IN CONST CHAR16 *Path, OUT VOID **Data, OUT UINTN *Size,
                        IN EFI_MEMORY_TYPE Type)
@@ -265,16 +240,77 @@ EFI_STATUS HpReadFile (IN EFI_HANDLE Volume, IN CONST CHAR16 *Path, OUT VOID **D
   return EFI_SUCCESS;
 }
 
+/**
+ * @brief Ensure every intermediate parent directory of @p Path exists on @p Root.
+ *
+ * @param Root  Opened volume root directory handle.
+ * @param Path  Absolute UEFI path (e.g. L"\\EFI\\HyperProbe\\hyperprobe.toml").
+ */
+STATIC VOID EnsureParentDirs (EFI_FILE_PROTOCOL *Root, CONST CHAR16 *Path)
+{
+  CHAR16 dir[HP_PATH_MAX];
+  UINTN  i;
+
+  if (!Root || !Path) return;
+  for (i = 1; Path[i] && i + 1 < HP_ARRAY_SIZE (dir); i++) {
+    if (Path[i] == L'\\') {
+      EFI_FILE_PROTOCOL *d = NULL;
+      HpMemCopy (dir, Path, i * sizeof (CHAR16));
+      dir[i] = 0;
+      if (!EFI_ERROR (Root->Open (Root, &d, dir,
+                                  EFI_FILE_MODE_READ | EFI_FILE_MODE_WRITE | EFI_FILE_MODE_CREATE,
+                                  EFI_FILE_DIRECTORY)) && d) {
+        d->Close (d);
+      }
+    }
+  }
+}
+
+/**
+ * @brief Write a buffer to a file, creating parent directories and replacing any existing file.
+ *
+ * @param Volume  Volume handle.
+ * @param Path    Absolute path on the volume.
+ * @param Data    Bytes to write.
+ * @param Size    Number of bytes.
+ * @return EFI_SUCCESS or the file error.
+ */
+EFI_STATUS HpWriteFile (IN EFI_HANDLE Volume, IN CONST CHAR16 *Path, IN CONST VOID *Data, IN UINTN Size)
+{
+  EFI_SIMPLE_FILE_SYSTEM_PROTOCOL *fs;
+  EFI_FILE_PROTOCOL *root = NULL, *f = NULL, *old = NULL;
+  EFI_STATUS st;
+  UINTN left = Size;
+
+  if (!gHpBS || !Volume || !Path || !Path[0] || (!Data && Size)) return EFI_INVALID_PARAMETER;
+  st = gHpBS->HandleProtocol (Volume, &gHpSimpleFsGuid, (VOID **)&fs);
+  if (EFI_ERROR (st)) return st;
+  st = fs->OpenVolume (fs, &root);
+  if (EFI_ERROR (st)) return st;
+
+  EnsureParentDirs (root, Path);
+
+  /* Delete any pre-existing file first so shorter overwrites never leave trailing bytes.
+     Per UEFI 2.10 §13.5, Delete() closes the handle automatically. */
+  if (!EFI_ERROR (root->Open (root, &old, (CHAR16 *)Path, EFI_FILE_MODE_READ | EFI_FILE_MODE_WRITE, 0)) && old) {
+    old->Delete (old);
+  }
+
+  st = root->Open (root, &f, (CHAR16 *)Path,
+                   EFI_FILE_MODE_READ | EFI_FILE_MODE_WRITE | EFI_FILE_MODE_CREATE, 0);
+  root->Close (root);
+  if (EFI_ERROR (st)) return st;
+
+  if (Size > 0) st = f->Write (f, &left, (VOID *)Data);
+  if (!EFI_ERROR (st) && f->Flush) f->Flush (f);
+  f->Close (f);
+  if (EFI_ERROR (st)) return st;
+  return left == Size ? EFI_SUCCESS : EFI_DEVICE_ERROR;
+}
+
 /* Cheap existence/validity check: size + the first HeadLen bytes (no full read). */
 /**
  * @brief File probe.
- *
- * @param Volume
- * @param Path
- * @param Size
- * @param Head
- * @param HeadLen
- * @return
  */
 EFI_STATUS HpFileProbe (IN EFI_HANDLE Volume, IN CONST CHAR16 *Path, OUT UINT64 *Size, OUT UINT8 *Head,
                         IN OUT UINTN *HeadLen)

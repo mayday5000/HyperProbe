@@ -1,6 +1,7 @@
 ## @file
-#  HyperProbe.efi - UEFI shell application (phase 1: launcher, TUI, Secure Boot
-#  audit, host memory viewer; VMM backends stubbed).
+#  HyperProbe.efi - Type-1 UEFI-launched debugging hypervisor (VT-x/EPT &
+#  AMD-V/NPT, SMP, 4 KiB SLAT cloaking, VTL 0/1 & Windows Session tracking,
+#  L0 Nested Hyper-V, Secure Boot audit, memory viewer, zensmu TUI).
 #  SPDX-License-Identifier: MIT
 #  Author: Damian Andres Ulanowicz
 ##
@@ -26,10 +27,13 @@
   Ui/UiRender.c
   Ui/UiBackends.c
   Ui/UiHeader.c
+  Ui/UiFs.c
   Ui/UiScreens.c
   Boot/BootPolicy.c
   Boot/BootTarget.c
   SecureBoot/SbAudit.c
+  SecureBoot/SbExport.c
+  SecureBoot/SbUpdate.c
   Mem/MemView.c
   Debug/BreakIn.c
   Debug/DebugConsole.c

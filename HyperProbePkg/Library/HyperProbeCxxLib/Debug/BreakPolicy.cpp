@@ -107,10 +107,6 @@ CONST CHAR8 *HpRingSelName (HP_RING_SEL R)
 
 /**
  * @brief Break rules parse.
- *
- * @param Cfg
- * @param R
- * @return
  */
 UINTN HpBreakRulesParse (IN CONST HP_CONFIG *Cfg, OUT HP_BREAK_RULE *R)
 {

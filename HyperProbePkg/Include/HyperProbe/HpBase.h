@@ -267,24 +267,43 @@ VOID HpFree (VOID *P);
   Context: UEFI app, boot services available.
 **/
 VOID *HpAllocPages (UINTN Pages);
+/** Allocate 4 KiB-aligned persistent runtime pages (EfiRuntimeServicesData, host-private for SLAT cloaking). */
+VOID *HpAllocRuntimePages (UINTN Pages);
+/** Allocate 4 KiB-aligned persistent runtime pages shared with guest (excluded from SLAT cloaking, e.g. fallback GDT/TSS). */
+VOID *HpAllocSharedRuntimePages (UINTN Pages);
 /** Same, constrained below 4 GiB (DMA buffers, AP trampoline data). */
-/**
-  Allocate pages below 4 GiB (AP trampoline data, legacy DMA).
-
-  @param Pages      number of pages
-  @return pointer or NULL
-  Context: UEFI app, boot services available.
-**/
 VOID *HpAllocPagesBelow4G (UINTN Pages);
-/** Free pages from HpAllocPages / HpAllocPagesBelow4G. */
-/**
-  Free pages from HpAllocPages*.
-
-  @param P          pointer
-  @param Pages      number of pages
-  Context: UEFI app, boot services available.
-**/
+/** Free pages from HpAllocPages*. */
 VOID HpFreePages (VOID *P, UINTN Pages);
+
+/** Recorded persistent runtime page span (used for SLAT 4 KiB host cloaking). */
+typedef struct {
+  UINT64  BasePa;
+  UINT64  Pages;
+  BOOLEAN HostPrivate;
+} HP_RUNTIME_SPAN;
+
+UINTN HpRuntimeSpanCount (VOID);
+BOOLEAN HpRuntimeSpanGet (UINTN Index, HP_RUNTIME_SPAN *Out);
+
+/** Persistent Ring -1 panic / exception crash record (survives warm/runtime inspection). */
+#define HP_CRASH_MAGIC 0x52435048U /* 'HPCR' */
+typedef struct {
+  UINT32 Magic;
+  UINT32 CpuIndex;
+  UINT64 Vector;
+  UINT64 ErrorCode;
+  UINT64 Rip;
+  UINT64 Rsp;
+  UINT64 Cr2;
+  UINT64 Cr3;
+  UINT64 LastExitReason;
+  CHAR8  Message[128];
+} HP_CRASH_RECORD;
+
+VOID HpCrashRecordWrite (UINT32 CpuIndex, UINT64 Vector, UINT64 ErrorCode, UINT64 Rip, UINT64 Rsp,
+                         UINT64 Cr2, UINT64 Cr3, UINT64 LastExit, CONST CHAR8 *Msg);
+CONST HP_CRASH_RECORD *HpCrashRecordGet (VOID);
 
 /**
   Compare two GUIDs.

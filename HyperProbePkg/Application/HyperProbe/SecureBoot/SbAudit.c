@@ -196,7 +196,6 @@ STATIC BOOLEAN ParseOneSignatureList(CONST VOID *data,
     const UINT8 *base = (const UINT8 *)data;
     UINTN        off;
     HP_ESL       list;
-    UINTN        remaining;
     UINTN        payload;
     UINTN        count;
 
@@ -258,7 +257,7 @@ STATIC BOOLEAN ParseOneSignatureList(CONST VOID *data,
             kind = "SHA256";
         }
 
-        HpPrint("      ESL @%u: %a x%u (sig size %u)\n",
+        HpPrint("      ESL @%u: %s x%u (sig size %u)\n",
                 (UINT32)off, kind, (UINT32)count, list.SignatureSize);
     }
 
@@ -310,7 +309,7 @@ STATIC VOID DumpSignatureDatabase(CONST CHAR16 *name,
         authNote = " (auth)";
     }
 
-    HpPrint("  %-10ls : %6u bytes  x509=%u sha256=%u other=%u attr=0x%x%a\n",
+    HpPrint("  %-10ls : %6u bytes  x509=%u sha256=%u other=%u attr=0x%x%s\n",
             name, (UINT32)buf.size, (UINT32)x509, (UINT32)sha256, (UINT32)other,
             attr, authNote);
 
@@ -348,7 +347,7 @@ VOID HpSecureBootAudit(BOOLEAN verbose)
             mode = "SETUP MODE (keys can be enrolled)";
         }
 
-        HpPrint("  SecureBoot=%d SetupMode=%d AuditMode=%d DeployedMode=%d  => %a\n",
+        HpPrint("  SecureBoot=%d SetupMode=%d AuditMode=%d DeployedMode=%d  => %s\n",
                 (INT32)sb, (INT32)setup, (INT32)audit, (INT32)deployed, mode);
     }
 
@@ -369,23 +368,20 @@ VOID HpSecureBootAudit(BOOLEAN verbose)
         HpPrint("  MokSBStateRT = %d (1 = shim validation disabled by user)\n", (INT32)mokSb);
     }
 
-    /* SBAT level (ASCII string). */
+    /* SBAT level (ASCII string). Copy into a bounded stack buffer so we never
+       write past the exact pool allocation returned by GetVariableOwned. */
     if (!EFI_ERROR(GetVariableOwned(L"SbatLevelRT", &gHpShimLockGuid, &sbat, NULL)) &&
         sbat.data != NULL && sbat.size > 0) {
-        CHAR8 *s = (CHAR8 *)sbat.data;
-        /* Ensure NUL termination for printing. */
-        if (sbat.size < 4096) {
-            s[sbat.size] = 0; /* safe: we allocated exactly sz, but print needs NUL;
-                                 in practice variables are small. Prefer a bounded print. */
-        }
+        CHAR8        tmp[512];
+        CONST CHAR8 *src = (CONST CHAR8 *)sbat.data;
+        UINTN        copyLen = sbat.size < (sizeof(tmp) - 1) ? sbat.size : (sizeof(tmp) - 1);
 
-        for (i = 0; i < sbat.size && i < 4096; i++) {
-            if (s[i] == '\n') {
-                s[i] = ' ';
-            }
+        for (i = 0; i < copyLen; i++) {
+            tmp[i] = (src[i] == '\n' || src[i] == '\r') ? ' ' : src[i];
         }
+        tmp[copyLen] = '\0';
 
-        HpPrint("  SbatLevelRT = %a\n", s);
+        HpPrint("  SbatLevelRT = %s\n", tmp);
         VarBufferFree(&sbat);
     }
 
@@ -397,7 +393,7 @@ VOID HpSecureBootAudit(BOOLEAN verbose)
             present = "PRESENT";
         }
 
-        HpPrint("  shim lock protocol: %a\n", present);
+        HpPrint("  shim lock protocol: %s\n", present);
     }
 
     /* TCG2. */
@@ -408,7 +404,7 @@ VOID HpSecureBootAudit(BOOLEAN verbose)
             present = "present";
         }
 
-        HpPrint("  TCG2 (TPM 2.0)    : %a\n", present);
+        HpPrint("  TCG2 (TPM 2.0)    : %s\n", present);
     }
 
     /* Final events configuration table. */
@@ -419,6 +415,6 @@ VOID HpSecureBootAudit(BOOLEAN verbose)
         }
     }
 
-    HpPrint("  TCG2 final events : %a\n",
+    HpPrint("  TCG2 final events : %s\n",
             finalEvents ? "config table present" : "not published yet");
 }

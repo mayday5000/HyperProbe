@@ -29,9 +29,6 @@ constexpr u32 kCodeViewRsds = 0x53445352; ///< "RSDS"
 
 /**
  * @brief Parse.
- *
- * @param f
- * @return
  */
 kstd::Result<Image> Image::parse (bytes f) noexcept
 {
@@ -78,10 +75,6 @@ kstd::Result<Image> Image::parse (bytes f) noexcept
 
 /**
  * @brief Read section.
- *
- * @param i
- * @param s
- * @return
  */
 bool Image::read_section (u16 i, Section &s) const noexcept
 {
@@ -98,9 +91,6 @@ bool Image::read_section (u16 i, Section &s) const noexcept
 
 /**
  * @brief Rva to offset.
- *
- * @param rva
- * @return
  */
 usize Image::rva_to_offset (u32 rva) const noexcept
 {
@@ -119,8 +109,6 @@ usize Image::rva_to_offset (u32 rva) const noexcept
 
 /**
  * @brief Linux hdrs.
- *
- * @return
  */
 bool Image::linux_hdrs () const noexcept
 {
@@ -131,8 +119,6 @@ bool Image::linux_hdrs () const noexcept
 
 /**
  * @brief Pdb path.
- *
- * @return
  */
 kstd::string_view Image::pdb_path () const noexcept
 {

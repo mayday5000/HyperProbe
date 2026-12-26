@@ -1,0 +1,12 @@
+# db and dbx analyzer lab. D lists entries, imports a key, and updates.
+[boot]
+default = "db-analyzer"
+timeout = 3
+tui = true
+
+[target.db-analyzer]
+kind = "efi"
+path = "\\EFI\\BOOT\\BOOTX64.EFI"
+
+[secureboot]
+audit = true

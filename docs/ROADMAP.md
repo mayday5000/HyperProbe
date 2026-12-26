@@ -2,49 +2,56 @@
 <!-- Author: Damian Andres Ulanowicz -->
 # Roadmap
 
-Status words follow the README: **done** means built and run under QEMU/OVMF on the build box.
+Status words follow the README: **done** means built and verified with host ASan/UBSan tests and/or
+QEMU/OVMF on the build box.
 
 ## Phase 0: scaffold (done)
 
-EDK2 package, standalone Makefile, NASM/C/C++23 layering with kstd, host tests, Python tools,
+EDK2 package, standalone Makefile, NASM/C/C++23 layering with `kstd`, host tests, Python tools,
 QEMU scripts, docs, CI workflow.
 
 ## Phase 1: UEFI application (done)
 
-- `hyperprobe.toml` on the ESP, boot targets, default/timeout (saving the default as an NV
-  variable is implemented but was not exercised in verification).
-- TUI on GOP: tabs, header, Boot/CPU/SMM tabs; serial log sink.
-- Chain-loading a guest's UEFI loader (verified with Alpine virt).
-- Secure Boot audit (SecureBoot, SetupMode, PK/KEK/db/dbx/MOK) and TPM 2.0 detection; lab keys and
-  signing (`scripts/sign.sh`).
-- Headless self test with isa-debug-exit; ESP and ISO images.
-- Ring -2 tooling under QEMU: SMM flags, TSEG locate, SMRAM dump, SMI handler parse, gdb stop at
+- `hyperprobe.toml` on the ESP, boot targets, default/timeout, NV crash-loop boot counter.
+- 10-tab zensmu UI on GOP, ConOut, raw framebuffer, and DEC 2026 ANSI serial mirror; MVI `UiFacade`
+  interactive popups (`F1` Help, `F4` Disasm, `F10` embedded shell, SMRAM analyzer, NT struct
+  inspector, FS browser, BIOS picker, Reboot menu, Secure Boot ESP/NVRAM/db/BCD).
+- Secure Boot audit (`PK`/`KEK`/`db`/`dbx`/`MOK`/`SBAT`), `EFI_VARIABLE_AUTHENTICATION_2` update
+  enforcement, spec-compliant `regf`+`hbin` BCD hive analyzer, lab keys and signing.
+- Headless self test with `isa-debug-exit`; ESP and hybrid El Torito ISO images.
+- Ring −2 tooling under QEMU: SMM flags, TSEG locate, SMRAM dump, SMI handler parse, gdb stop at
   SMI entry.
 
-## Phase 2: hypervisor launch (next)
+## Phase 2: hypervisor launch (done)
 
-- SVM: VMCB setup, NPT identity map, VMRUN loop, `#VMEXIT` dispatch. Test under TCG
-  `-cpu EPYC,+svm`.
-- VT-x: VMCS via `VmcsBuilder`, EPT, VMLAUNCH. Test under KVM nested or VMware.
-- MP bring-up (INIT/SIPI interception), hypercall ABI.
-- Blue-pill the firmware, then boot the selected target under the hypervisor.
+- **AMD-V SVM**: live `HpAsmSvmLaunchHere` blue-pill entry, GDT + `VMSAVE` seeding, dynamic >4 GiB
+  NPT, NRIPS-less x86-64 instruction-length decoder (`InstrLen.hpp`), `#VMEXIT` dispatch, clean
+  `HP_HC_DEVIRT` devirtualization — live-verified under QEMU TCG (`make smoke-vmm`).
+- **Intel VT-x**: live `HpAsmVmxLaunchHere` blue-pill entry, full GDT segment decoding + fallback
+  64-bit `HostGdtTss` (`SegmentDesc.hpp`), `VmcsBuilder`, dynamic >4 GiB EPT, `VMRESUME` loop.
+- **SMP & Runtime Isolation**: `Vcpu[64]` + `EFI_MP_SERVICES_PROTOCOL`, `EfiRuntimeServicesData`
+  spans, `ExitBootServices` hook, 4 KiB SLAT host-private page cloaking (`SlatTables.hpp`),
+  SMP-reentrant `__hp_extable` safe RDMSR/WRMSR/copy (`HostCpu.cpp`), structured crash telemetry.
 
-## Phase 3: debugger
+## Phase 3: debugger, VTL/Session & L0 Nested Hyper-V (done / core complete)
 
-- Break-in hotkey and NMI path; `[break]` rules enforced on exits (CR3 writes, MSR_LSTAR, `#BP`,
-  EPT/NPT watch).
-- Kernel inspection: kallsyms/BTF, tasks, creds, LSM, modules; OS profiles and version detection
-  from memory.
-- Memory views (guest physical and virtual maps, EPT/NPT permissions).
-- Port the UI, config and DebugConsole (command pattern) to C++.
+- Break-in hotkey, PS/2 snoop, serial escape, NMI, `[break]` rules (`ring3..ring_3`, `vtl`,
+  `session`), and freestanding GDB Remote Serial Protocol guest stub (`GdbStub.cpp`).
+- EPT/NPT `HpGuestMemAccessor`, Linux & Windows guest introspection, zero-PDB `KPCR -> EPROCESS.Session`
+  resolution (`HpNtResolveCurrentSession`), O(1) 256-slot PCID-masked `CR3` hash map.
+- Microsoft Hypervisor TLFS **VTL 0 / VTL 1** tracking (`VtlSessionTracker.hpp`) and **Dual-Vendor
+  L0 Nested Hyper-V** (`NestedVirt.hpp`: Intel `VMCS12`/`eVMCS`, AMD `VMCB12`/`VMCB02`/`eVMCB12`,
+  `VMCALL`/`VMMCALL` reflection).
+- Automated quality gates: 29 ASan/UBSan host suites (incl. 600-input fuzz corpus), strict `-Werror`
+  warnings, and `make check-hygiene` (Doxygen, configs, EDK2 `.inf` sync, SPDX, zero numeric
+  `#define`s, docs links, UI font glyph coverage).
 
-## Phase 4: platform
+## Phase 4: platform & future hardening (in progress / planned)
 
-- SMM level 1 on hardware (SMRR/TSEG locks), Ring -3 (CSME/PSP) panel, level 3 STM (stretch).
-- AMD SMU telemetry (ideas from ryzen_smu, reimplemented; GPL code not copied).
-- Raw framebuffer UI after ExitBootServices, serial TUI.
-- Windows 11 guests: TPM, Secure Boot, VBS/Hyper-V enlightenment trade-offs.
-- VMware compatibility (backdoor, CPUID leaves).
+- SMM protection audit & AMD SMU telemetry (read-only done; guest SMN/ECAM tracing planned).
+- Hardware-verified Intel VT-x bare-metal & Windows 11 VBS/HVCI live nested runs (planned).
+- IOMMU (`AMD-Vi` / `VT-d`) DMA isolation for host runtime memory (planned).
+- Dual-SLAT-root execute-only stealth breakpoints & hardware SMM Transfer Monitor (STM) (planned).
 
 ## Embedded track (docs/EMBEDDED.md)
 

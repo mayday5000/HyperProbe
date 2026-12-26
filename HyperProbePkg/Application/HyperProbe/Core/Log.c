@@ -7,9 +7,13 @@
   Author: Damian Andres Ulanowicz
 **/
 #include <HyperProbe/HyperProbe.h>
+#include <HyperProbe/Platform.h>
+#include <HyperProbe/Ui.h>
 
-#define RING_SIZE (64 * 1024)
-STATIC CHAR8 mRing[RING_SIZE];
+enum {
+  kLogRingSize = 64 * 1024
+};
+STATIC CHAR8 mRing[kLogRingSize];
 STATIC UINTN mRingHead;
 STATIC BOOLEAN mRingWrapped;
 STATIC UINT64 mSinks = HP_SINK_CONOUT;
@@ -28,10 +32,17 @@ STATIC VOID SerialInit (UINT16 Port)
   HpOut8 (Port + 2, 0xC7); /* FIFO on, clear, 14-byte  */
   HpOut8 (Port + 4, 0x03); /* DTR | RTS (no OUT2/IRQ)  */
 }
+VOID HpSerialEnsureInit (UINT16 Port)
+{
+  if (!Port) return;
+  if (mSerial != Port) {
+    mSerial = Port;
+    SerialInit (Port);
+  }
+}
+
 /**
  * @brief Hp Serial Putc.
- *
- * @param C
  */
 VOID HpSerialPutc (CHAR8 C)
 {
@@ -44,9 +55,6 @@ VOID HpSerialPutc (CHAR8 C)
 
 /**
  * @brief Serial getc.
- *
- * @param C
- * @return
  */
 BOOLEAN HpSerialGetc (CHAR8 *C)
 {
@@ -56,30 +64,25 @@ BOOLEAN HpSerialGetc (CHAR8 *C)
 }
 /**
  * @brief Ring Put.
- *
- * @param C
  */
 STATIC VOID RingPut (CHAR8 C)
 {
   mRing[mRingHead++] = C;
 
-  if (mRingHead == RING_SIZE) {
+  if (mRingHead == kLogRingSize) {
     mRingHead = 0;
     mRingWrapped = TRUE;
   }
 }
 /**
  * @brief Con Out Write.
- *
- * @param S
- * @param Len
  */
 STATIC VOID ConOutWrite (CONST CHAR8 *S, UINTN Len)
 {
   CHAR16 buf[130];
   UINTN n = 0, i;
 
-  if (!gHpST || !gHpST->ConOut) return;
+  if (!gHpRt.BootServices || gHpUiActive || !gHpST || !gHpST->ConOut) return;
   for (i = 0; i < Len; i++) {
     if (S[i] == '\n') buf[n++] = L'\r';
     buf[n++] = (CHAR16)(UINT8)S[i];
@@ -98,10 +101,6 @@ STATIC VOID ConOutWrite (CONST CHAR8 *S, UINTN Len)
 }
 /**
  * @brief Emit Raw.
- *
- * @param Sinks
- * @param S
- * @param Len
  */
 STATIC VOID EmitRaw (UINT64 Sinks, CONST CHAR8 *S, UINTN Len)
 {
@@ -121,21 +120,19 @@ STATIC VOID EmitRaw (UINT64 Sinks, CONST CHAR8 *S, UINTN Len)
 
 /**
  * @brief Hp Log Init.
- *
- * @param Sinks
- * @param SerialPort
- * @param Level
  */
 VOID HpLogInit (UINT64 Sinks, UINT16 SerialPort, HP_LOG_LEVEL Level)
 {
   mSinks = Sinks;
   mLevel = Level;
-  mSerial = SerialPort;
 
-  if (Sinks & HP_SINK_SERIAL)
-    SerialInit (SerialPort);
-  else
+  /* Always initialise the UART when a port is configured so serial_mirror and
+     serial break-in (^]^) work even when log_sinks excludes "serial". */
+  if (SerialPort != 0) {
+    HpSerialEnsureInit (SerialPort);
+  } else {
     mSerial = 0;
+  }
 }
 
 /* ---- formatter ----------------------------------------------------------- */
@@ -146,9 +143,6 @@ typedef struct {
 } OUTBUF;
 /**
  * @brief Put.
- *
- * @param O
- * @param C
  */
 STATIC VOID Put (OUTBUF *O, CHAR8 C)
 {
@@ -158,15 +152,6 @@ STATIC VOID Put (OUTBUF *O, CHAR8 C)
 
 /**
  * @brief Put num.
- *
- * @param O
- * @param V
- * @param Base
- * @param Neg
- * @param Width
- * @param Zero
- * @param Upper
- * @param Left
  */
 STATIC VOID PutNum (OUTBUF *O, UINT64 V, UINT32 Base, BOOLEAN Neg, UINTN Width, BOOLEAN Zero, BOOLEAN Upper,
                     BOOLEAN Left)
@@ -199,12 +184,6 @@ STATIC VOID PutNum (OUTBUF *O, UINT64 V, UINT32 Base, BOOLEAN Neg, UINTN Width, 
 
 /**
  * @brief VFormat.
- *
- * @param Buf
- * @param Size
- * @param F
- * @param Ap
- * @return
  */
 STATIC UINTN VFormat (CHAR8 *Buf, UINTN Size, CONST CHAR8 *F, HP_VA_LIST Ap)
 {
@@ -267,10 +246,11 @@ STATIC UINTN VFormat (CHAR8 *Buf, UINTN Size, CONST CHAR8 *F, HP_VA_LIST Ap)
         PutNum (&o, (UINT64)(UINTN)HP_VA_ARG (Ap, VOID *), 16, FALSE, 16, TRUE, FALSE, FALSE);
         break;
       case 'c': Put (&o, (CHAR8)HP_VA_ARG (Ap, INT32)); break;
+      case 'a':
       case 's': {
         UINTN len = 0, i;
 
-        if (lng) { /* %ls = CHAR16*  */
+        if (*F == 's' && lng) { /* %ls = CHAR16*  */
           CONST CHAR16 *w = HP_VA_ARG (Ap, CONST CHAR16 *);
 
           if (!w) w = L"(null)";
@@ -310,12 +290,6 @@ STATIC UINTN VFormat (CHAR8 *Buf, UINTN Size, CONST CHAR8 *F, HP_VA_LIST Ap)
 
 /**
  * @brief Hp VSPrint.
- *
- * @param Buf
- * @param Size
- * @param Fmt
- * @param Ap
- * @return
  */
 UINTN HpVSPrint (CHAR8 *Buf, UINTN Size, CONST CHAR8 *Fmt, HP_VA_LIST Ap)
 {
@@ -325,67 +299,44 @@ UINTN HpVSPrint (CHAR8 *Buf, UINTN Size, CONST CHAR8 *Fmt, HP_VA_LIST Ap)
 /**
  * @brief Sprint.
  *
- * @param Buf
- * @param Size
- * @param Fmt
  * @param ...
- * @return
  */
 UINTN HpSPrint (CHAR8 *Buf, UINTN Size, CONST CHAR8 *Fmt, ...)
 {
   HP_VA_LIST ap;
   UINTN n;
-/**
- * @brief HP VA START.
- *
- * @param ap
- * @param Fmt
- */
+
   HP_VA_START (ap, Fmt);
   n = VFormat (Buf, Size, Fmt, ap);
   HP_VA_END (ap);
   return n;
 }
 
-/**
- * @brief Print.
- *
- * @param Fmt
- * @param ...
- */
 VOID HpPrint (CONST CHAR8 *Fmt, ...)
 {
   CHAR8 buf[512];
   HP_VA_LIST ap;
   UINTN n;
-/**
- * @brief HP VA START.
- *
- * @param ap
- * @param Fmt
- */
+  UINT64 sinks;
+
   HP_VA_START (ap, Fmt);
   n = VFormat (buf, sizeof (buf), Fmt, ap);
   HP_VA_END (ap);
 
   if (n >= sizeof (buf)) n = sizeof (buf) - 1;
-  /* The console always gets user-facing output; the ring keeps a transcript. */
-  EmitRaw ((mSinks | HP_SINK_CONOUT) & ~(UINT64)HP_SINK_DEBUGCON, buf, n);
+  /* Suppress ConOut while the full-screen UI owns the display. */
+  sinks = (mSinks | HP_SINK_CONOUT) & ~(UINT64)HP_SINK_DEBUGCON;
+  if (gHpUiActive) sinks &= ~(UINT64)HP_SINK_CONOUT;
+  EmitRaw (sinks, buf, n);
 }
 
-/**
- * @brief Hp Log.
- *
- * @param Level
- * @param Fmt
- * @param ...
- */
 VOID HpLog (HP_LOG_LEVEL Level, CONST CHAR8 *Fmt, ...)
 {
   STATIC CONST CHAR8 *Tag[] = {"ERR ", "WARN", "INFO", "DBG ", "TRC "};
   CHAR8 buf[512];
   HP_VA_LIST ap;
   UINTN n;
+  UINT64 sinks = mSinks;
 
   if (Level > mLevel) return;
   n = 0;
@@ -396,43 +347,27 @@ VOID HpLog (HP_LOG_LEVEL Level, CONST CHAR8 *Fmt, ...)
   n += 4;
   buf[n++] = ']';
   buf[n++] = ' ';
-/**
- * @brief HP VA START.
- *
- * @param ap
- * @param Fmt
- */
   HP_VA_START (ap, Fmt);
   n += VFormat (buf + n, sizeof (buf) - n, Fmt, ap);
   HP_VA_END (ap);
 
   if (n >= sizeof (buf)) n = sizeof (buf) - 1;
-  EmitRaw (mSinks, buf, n);
+  if (gHpUiActive) sinks &= ~(UINT64)HP_SINK_CONOUT;
+  EmitRaw (sinks, buf, n);
 }
 
-/**
- * @brief Log dump ring.
- *
- */
 VOID HpLogDumpRing (VOID)
 {
-  if (mRingWrapped) EmitRaw (HP_SINK_CONOUT | (mSinks & HP_SINK_SERIAL), mRing + mRingHead, RING_SIZE - mRingHead);
+  if (mRingWrapped) EmitRaw (HP_SINK_CONOUT | (mSinks & HP_SINK_SERIAL), mRing + mRingHead, kLogRingSize - mRingHead);
   EmitRaw (HP_SINK_CONOUT | (mSinks & HP_SINK_SERIAL), mRing, mRingHead);
 }
 
 /* Linearised copy of the newest bytes of the memory ring (UI Log tab). */
-/**
- * @brief Log ring copy.
- *
- * @param Out
- * @param Size
- * @return
- */
 UINTN HpLogRingCopy (CHAR8 *Out, UINTN Size)
 {
-  UINTN total = mRingWrapped ? RING_SIZE : mRingHead, n = total < Size ? total : Size, i;
-  UINTN start = (mRingHead + RING_SIZE - n) % RING_SIZE;
+  UINTN total = mRingWrapped ? kLogRingSize : mRingHead, n = total < Size ? total : Size, i;
+  UINTN start = (mRingHead + kLogRingSize - n) % kLogRingSize;
 
-  for (i = 0; i < n; i++) Out[i] = mRing[(start + i) % RING_SIZE];
+  for (i = 0; i < n; i++) Out[i] = mRing[(start + i) % kLogRingSize];
   return n;
 }

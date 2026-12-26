@@ -90,11 +90,11 @@ STATIC CONST ProfileKey kProfileKeys[] = {
 /* Small readers                                                              */
 /* -------------------------------------------------------------------------- */
 /**
- * @brief Linux symbol.
+ * @brief Apply the current KASLR slide to a static kernel symbol address.
  *
- * @param linuxCtx
- * @param (symbol
- * @return
+ * @param linuxCtx  Linux introspection context holding KaslrSlide.
+ * @param symbol    Unslid symbol virtual address (0 returns 0).
+ * @return Slid virtual address, or 0 if symbol is 0.
  */
 STATIC UINT64 LinuxSymbol(HP_LINUX_CTX *linuxCtx, UINT64 symbol)
 {
@@ -150,11 +150,6 @@ STATIC BOOLEAN IsJsonSpace(CHAR8 ch)
 /* -------------------------------------------------------------------------- */
 /**
  * @brief Lx load profile.
- *
- * @param linuxCtx
- * @param json
- * @param length
- * @return
  */
 EFI_STATUS HpLxLoadProfile(HP_LINUX_CTX *linuxCtx, CONST CHAR8 *json, UINTN length)
 {
@@ -255,11 +250,11 @@ EFI_STATUS HpLxLoadProfile(HP_LINUX_CTX *linuxCtx, CONST CHAR8 *json, UINTN leng
 /* KASLR slide                                                                */
 /* -------------------------------------------------------------------------- */
 /**
- * @brief Lx compute slide.
+ * @brief Compute the Linux KASLR slide from the observed IA32_LSTAR value.
  *
- * @param linuxCtx
- * @param (linuxCtx->Prof.SymEntrySyscall64
- * @return
+ * @param linuxCtx  Linux introspection context with profile symbols loaded.
+ * @param lstar     Guest IA32_LSTAR virtual address (entry_SYSCALL_64).
+ * @return EFI_SUCCESS once computed, or EFI_NOT_READY if entry_SYSCALL_64 is missing.
  */
 EFI_STATUS HpLxComputeSlide(HP_LINUX_CTX *linuxCtx, UINT64 lstar)
 {
@@ -282,12 +277,6 @@ EFI_STATUS HpLxComputeSlide(HP_LINUX_CTX *linuxCtx, UINT64 lstar)
 /* -------------------------------------------------------------------------- */
 /**
  * @brief Lx read virt.
- *
- * @param linuxCtx
- * @param va
- * @param buffer
- * @param length
- * @return
  */
 BOOLEAN HpLxReadVirt(HP_LINUX_CTX *linuxCtx, UINT64 va, VOID *buffer, UINTN length)
 {
@@ -323,8 +312,6 @@ BOOLEAN HpLxReadVirt(HP_LINUX_CTX *linuxCtx, UINT64 va, VOID *buffer, UINTN leng
 /* -------------------------------------------------------------------------- */
 /**
  * @brief Lx check control regs.
- *
- * @param state
  */
 VOID HpLxCheckControlRegs(CONST HP_GUEST_STATE *state)
 {
@@ -366,10 +353,6 @@ VOID HpLxCheckControlRegs(CONST HP_GUEST_STATE *state)
 /* -------------------------------------------------------------------------- */
 /**
  * @brief Lx list tasks.
- *
- * @param linuxCtx
- * @param max
- * @return
  */
 EFI_STATUS HpLxListTasks(HP_LINUX_CTX *linuxCtx, UINTN max)
 {
@@ -412,10 +395,6 @@ EFI_STATUS HpLxListTasks(HP_LINUX_CTX *linuxCtx, UINTN max)
 /* -------------------------------------------------------------------------- */
 /**
  * @brief Lx show cred.
- *
- * @param linuxCtx
- * @param pid
- * @return
  */
 EFI_STATUS HpLxShowCred(HP_LINUX_CTX *linuxCtx, UINT32 pid)
 {
@@ -460,9 +439,6 @@ EFI_STATUS HpLxShowCred(HP_LINUX_CTX *linuxCtx, UINT32 pid)
 /* -------------------------------------------------------------------------- */
 /**
  * @brief Lx list modules.
- *
- * @param linuxCtx
- * @return
  */
 EFI_STATUS HpLxListModules(HP_LINUX_CTX *linuxCtx)
 {
@@ -501,10 +477,6 @@ EFI_STATUS HpLxListModules(HP_LINUX_CTX *linuxCtx)
 /* -------------------------------------------------------------------------- */
 /**
  * @brief Lx check syscall table.
- *
- * @param linuxCtx
- * @param count
- * @return
  */
 EFI_STATUS HpLxCheckSyscallTable(HP_LINUX_CTX *linuxCtx, UINTN count)
 {
@@ -540,10 +512,10 @@ EFI_STATUS HpLxCheckSyscallTable(HP_LINUX_CTX *linuxCtx, UINTN count)
 /* LSM / lockdown                                                             */
 /* -------------------------------------------------------------------------- */
 /**
- * @brief Lx show lsm state.
+ * @brief Inspect and print Linux LSM / kernel_lockdown state.
  *
- * @param !linuxCtx->SlideKnown
- * @return
+ * @param linuxCtx  Linux introspection context with profile and KASLR slide ready.
+ * @return EFI_SUCCESS on inspection, or EFI_NOT_READY if profile/slide unavailable.
  */
 EFI_STATUS HpLxShowLsmState(HP_LINUX_CTX *linuxCtx)
 {

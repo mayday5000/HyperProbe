@@ -1,82 +1,85 @@
 /** @file
-  UiHeader.c - zensmu-style 4-row header, identical in every backend:
+  UiHeader.c - 5-row zensmu-style header + conflict-free context footer:
 
-   row 0  [ HyperProbe ] <CPU brand>          [Ring pill][Backend][BS][SB][VIRT][vCPU][exits/s][OS]
-   row 1  [1:Overview] 2:Boot 3:CPU ... (active tab = TEAL badge)        [R-2 ...][R-3 ...]
-   row 2  stage strip: Firmware/Shell › VMM init › Virt ON › Guest FW › Bootloader › Early kernel › Kernel › Break-in
-          + at break-in: guest CPL / CPU mode / paging
-   row 3  bottom rule in BORDER
+   row 0  [HyperProbe] <CPU brand>   [Backend][BS][SB][VIRT][vCPU][exits/s][OS]
+   row 1  1:Over 2:Boot 3:CPU ... 0:SB (active = TEAL badge)        [R-2][R-3]
+   row 2  Ring -3 -2 -1 0 1 2 3 (active highlighted) | stage strip (+ SMM/Disasm bar)
+   row 3  Breadcrumb: Main > <Tab> [> <Popup>]
+   row 4  Horizontal divider rule
 
   SPDX-License-Identifier: MIT
   Author: Damian Andres Ulanowicz
 **/
 #include <HyperProbe/Ui.h>
+#include <HyperProbe/UiFacade.h>
 #include <HyperProbe/Platform.h>
 
-/* -------------------------------------------------------------------------- */
-/* UiHeader                                                                   */
-/* -------------------------------------------------------------------------- */
+enum {
+  kHeaderRows     = 5,
+  kMinTitleMargin = 24,
+  kRingMin        = -3,
+  kRingMax        = 3
+};
 
+STATIC CONST CHAR8 *mTabNames[HpTabCount] = {
+  "Overview", "Boot", "CPU", "Kernel", "Memory",
+  "SMM/Platform", "Breakpoints", "Settings", "Log", "Secure Boot"
+};
 
-STATIC CONST CHAR8 *mTabNames[HpTabCount] = {"Overview",     "Boot",        "CPU",      "Kernel", "Memory",
-                                             "SMM/Platform", "Breakpoints", "Settings", "Log"};
+STATIC CONST CHAR8 *mTabShort[HpTabCount] = {
+  "Over", "Boot", "CPU", "Kern", "Mem",
+  "SMM", "Brk", "Cfg", "Log", "SB"
+};
 
-/**
- * @brief Hp Ui Header Rows.
- *
- * @return
- */
-UINTN HpUiHeaderRows (VOID)
+CONST CHAR8 *HpUiTabName (HP_UI_TAB Tab)
 {
-  return 4;
+  return Tab < HpTabCount ? mTabNames[Tab] : "?";
 }
 
-/* Right-aligned pill row: draws badges from the right edge leftwards. */
+UINTN HpUiHeaderRows (VOID)
+{
+  return kHeaderRows;
+}
+
 STATIC UINTN mRx;
 
-/**
- * @brief Pill r.
- *
- * @param Y
- * @param Label
- * @param Bg
- */
-STATIC VOID PillR (UINTN Y, CONST CHAR8 *Label, UINT8 Bg)
+STATIC VOID PillRMin (UINTN Y, CONST CHAR8 *Label, UINT8 Bg, UINTN MinX)
 {
-/**
- * @brief Hp Str Len A.
- *
- * @param Label
- */
   UINTN w = HpStrLenA (Label) + 2;
 
-  if (mRx < w + 24) return; /* keep the title readable on narrow screens */
+  if (mRx < w + MinX + 1) return;
   mRx -= w + 1;
   HpUiBadge (mRx, Y, Label, Bg);
 }
 
-/**
- * @brief Ui draw header.
- *
- * @param Active
- * @param Reason
- */
-VOID HpUiDrawHeader (HP_UI_TAB Active, CONST CHAR8 *Reason)
+STATIC VOID PillR (UINTN Y, CONST CHAR8 *Label, UINT8 Bg)
 {
-/**
- * @brief Hp Ui Cols.
- *
- */
+  PillRMin (Y, Label, Bg, kMinTitleMargin);
+}
+
+STATIC INT32 ActiveRingNumber (VOID)
+{
+  if (gHpPlatform.QemuSmmLive) return -2;
+  if (gHpRt.Ring == HpRingVmxRoot || gHpRt.Ring == HpRingSvmHost) {
+    if (gHpRt.GuestValid) return (INT32)gHpRt.GuestCpl;
+    return -1;
+  }
+  return 0;
+}
+
+VOID HpUiDrawHeader (HP_UI_TAB Active, CONST CHAR8 *Reason, CONST CHAR8 *SubTitle)
+{
   UINTN cols = HpUiCols (), x, i;
   CHAR8 b[48];
   UINT8 sb = 0, setup = 0;
   UINTN sz = 1;
+  INT32 curRing = ActiveRingNumber ();
+  INT32 r;
 
-  HpUiFill (0, 0, cols, 4, HpColBarBg);
-  /* row 0 */
-  x = 1 + HpUiBadge (1, 0, "HyperProbe", HpColCyan);
-  HpUiText (x + 1, 0, cols / 2, HpColFg, HpColBarBg, HP_ATTR_BOLD, "%s",
-            gBs.Cpu.Brand[0] ? gBs.Cpu.Brand : gBs.Cpu.VendorStr);
+  HpUiFill (0, 0, cols, kHeaderRows, HpColBarBg);
+
+  /* Row 0: banner + right-aligned telemetry pills drawn first, then CPU brand clamped cleanly. */
+  x   = 1 + HpUiBadge (1, 0, "HyperProbe", HpColCyan);
   mRx = cols - 1;
 
   if (gHpUiTelemetry.GuestOs) PillR (0, gHpUiTelemetry.GuestOs, HpColPurple);
@@ -95,83 +98,134 @@ VOID HpUiDrawHeader (HP_UI_TAB Active, CONST CHAR8 *Reason)
   else
     PillR (0, "NO VIRT", HpColRed);
 
-  if (gHpRt.BootServices) {
-    gHpRT->GetVariable (L"SecureBoot", &gHpGlobalVariableGuid, NULL, &sz, &sb);
-    sz = 1;
-    gHpRT->GetVariable (L"SetupMode", &gHpGlobalVariableGuid, NULL, &sz, &setup);
+  {
+    STATIC BOOLEAN cached = FALSE;
+    STATIC UINT8   cachedSb = 0, cachedSetup = 0;
+
+    if (!cached && gHpRt.BootServices && gHpRT && gHpRT->GetVariable) {
+      gHpRT->GetVariable (L"SecureBoot", &gHpGlobalVariableGuid, NULL, &sz, &sb);
+      sz = 1;
+      gHpRT->GetVariable (L"SetupMode", &gHpGlobalVariableGuid, NULL, &sz, &setup);
+      cachedSb    = sb;
+      cachedSetup = setup;
+      cached      = TRUE;
+    }
+    sb    = cachedSb;
+    setup = cachedSetup;
   }
 
-  PillR (0,
-         setup == 1 ? "SB:setup"
-         : sb == 1  ? "SB:on"
-                    : "SB:off",
-         setup == 1 ? HpColOrange
-         : sb == 1  ? HpColGreen
-                    : HpColYellow);
+  PillR (0, setup == 1 ? "SB:setup" : (sb == 1 ? "SB:on" : "SB:off"),
+         setup == 1 ? HpColOrange : (sb == 1 ? HpColGreen : HpColYellow));
   PillR (0, gHpRt.BootServices ? "BS:yes" : "BS:no", gHpRt.BootServices ? HpColGreen : HpColYellow);
   PillR (0, gHpRt.UiBackend ? gHpRt.UiBackend : "?", HpColCyan);
-  PillR (0, HpRingName (gHpRt.Ring), gHpRt.Ring == HpRingUefiApp ? HpColGreen : HpColPurple); /* zensmu "ROOT" slot */
 
-  /* row 1: tabs + Ring -2 / -3 mini badges */
+  if (mRx > x + 2) {
+    HpUiText (x + 1, 0, mRx - x - 2, HpColFg, HpColBarBg, HP_ATTR_BOLD, "%s",
+              gBs.Cpu.Brand[0] ? gBs.Cpu.Brand : gBs.Cpu.VendorStr);
+  }
+
+  /* Row 1: compact tab strip (1-9 + 0:SB) + Ring -2 / Ring -3 badges (only when room exists). */
   x = 1;
-
   for (i = 0; i < HpTabCount; i++) {
-    HpSPrint (b, sizeof (b), "%u:%s", (UINT32)(i + 1), mTabNames[i]);
+    UINT32 keyNum = (i == 9) ? 0 : (UINT32)(i + 1);
+    CONST CHAR8 *lbl = (cols >= 130) ? mTabNames[i] : mTabShort[i];
 
+    HpSPrint (b, sizeof (b), "%u:%s", keyNum, lbl);
     if (i == (UINTN)Active)
       x += HpUiBadge (x, 1, b, HpColTeal) + 1;
     else
-      x += HpUiText (x, 1, 0, HpColMuted, HpColBarBg, 0, " %s ", b) + 1;
+      x += HpUiText (x, 1, 0, HpColMuted, HpColBarBg, 0, "%s ", b) + 1;
   }
 
   mRx = cols - 1;
-
   if (gHpPlatform.QemuSmmLive)
-    PillR (1, "Ring -2 (SMM) LIVE", HpColOrange);
+    PillRMin (1, "Ring -2 (SMM) LIVE", HpColOrange, x);
   else if (gHpPlatform.SmiCountValid) {
     HpSPrint (b, sizeof (b), "R-2 SMIs %lu", gHpPlatform.SmiCount);
-    PillR (1, b, HpColMuted);
-  } else
-    PillR (1, "R-2 n/a", HpColDim);
-  PillR (1, gHpPlatform.CsmePresent ? (gHpPlatform.IsAmdPsp ? "R-3 PSP" : "R-3 CSME") : "R-3 none",
-         gHpPlatform.CsmePresent ? HpColMuted : HpColDim);
+    PillRMin (1, b, HpColMuted, x);
+  } else {
+    PillRMin (1, "R-2 n/a", HpColDim, x);
+  }
+  PillRMin (1, gHpPlatform.CsmePresent ? (gHpPlatform.IsAmdPsp ? "R-3 PSP" : "R-3 CSME") : "R-3 none",
+            gHpPlatform.CsmePresent ? HpColMuted : HpColDim, x);
 
-  /* row 2: stage progress strip */
+  /* Row 2: Full Ring legend (-3..3) + VTL 0/1 + Windows Session # + stage strip. */
   x = 1;
-  x += HpUiText (x, 2, 0, HpColMuted, HpColBarBg, 0, "stage ");
-
-  for (i = 0; i < HpStageCount; i++) {
-    UINT8 fg = i < (UINTN)gHpRt.Stage ? HpColGreen : HpColDim;
-
-    if (i == (UINTN)gHpRt.Stage)
-      x += HpUiBadge (x, 2, HpStageName ((HP_HV_STAGE)i), i == HpStageBreakIn ? HpColOrange : HpColCyan);
-    else
-      x += HpUiText (x, 2, 0, fg, HpColBarBg, 0, " %s ", HpStageName ((HP_HV_STAGE)i));
-
-    if (i + 1 < HpStageCount) x += HpUiText (x, 2, 0, HpColDim, HpColBarBg, 0, "→");
+  x += HpUiText (x, 2, 0, HpColMuted, HpColBarBg, 0, "Ring ");
+  for (r = kRingMin; r <= kRingMax; r++) {
+    HpSPrint (b, sizeof (b), "%d", r);
+    if (r == curRing) {
+      x += HpUiBadge (x, 2, b, gHpRt.Stage == HpStageBreakIn ? HpColOrange : HpColPurple);
+    } else {
+      x += HpUiText (x, 2, 0, HpColDim, HpColBarBg, 0, "%d", r);
+    }
+    if (r < kRingMax) x += HpUiText (x, 2, 0, HpColBorder, HpColBarBg, 0, "|");
   }
 
-  if (gHpRt.GuestValid)
-    HpUiText (x + 2, 2, 0, HpColFg, HpColBarBg, 0, "guest CPL%u %s%s", gHpRt.GuestCpl,
-              gHpRt.GuestMode ? gHpRt.GuestMode : "?", gHpRt.GuestPaging ? "+paging" : "");
-  else if (Reason && *Reason)
-    HpUiText (x + 2, 2, cols > x + 3 ? cols - x - 3 : 0, HpColYellow, HpColBarBg, 0, "! %s", Reason);
-  /* row 3: rule */
-  for (i = 0; i < cols; i++) HpUiPutCp (i, 3, HP_G_H, HpColBorder, HpColBarBg, 0);
+  /* Next right to Ring #: VTL 0 / VTL 1 indicator. */
+  x += HpUiText (x, 2, 0, HpColBorder, HpColBarBg, 0, " │ ");
+  if (gHpVtlSession.VtlDetected) {
+    HpSPrint (b, sizeof (b), "VTL %u", (UINT32)gHpVtlSession.CurrentVtl);
+    x += HpUiBadge (x, 2, b, gHpVtlSession.CurrentVtl == 1 ? HpColOrange : HpColTeal);
+  } else {
+    x += HpUiText (x, 2, 0, HpColDim, HpColBarBg, 0, "VTL -");
+  }
+
+  /* Next right to VTL 0/1: Windows Session # once Session Manager runs. */
+  if (gHpVtlSession.SessionDetected) {
+    x += HpUiText (x, 2, 0, HpColBarBg, HpColBarBg, 0, " ");
+    HpSPrint (b, sizeof (b), "Sess %u", gHpVtlSession.CurrentSessionId);
+    x += HpUiBadge (x, 2, b, gHpVtlSession.CurrentSessionId == 0 ? HpColCyan : HpColPurple);
+  }
+
+  x += HpUiText (x, 2, 0, HpColBorder, HpColBarBg, 0, " │ ");
+  x += HpUiBadge (x, 2, HpStageName (gHpRt.Stage),
+                  gHpRt.Stage == HpStageBreakIn ? HpColOrange : HpColCyan);
+
+  {
+    UINTN rem = cols > x + 3 ? cols - x - 3 : 0;
+    if (gHpPlatform.QemuSmmLive) {
+      HpUiText (x + 2, 2, rem, HpColOrange, HpColBarBg, HP_ATTR_BOLD,
+                "SMM: smbase smram smi-count save-state smram-read");
+    } else if (HpUiFacadeActiveCommand () == HpCmdDisasm) {
+      HpUiText (x + 2, 2, rem, HpColCyan, HpColBarBg, HP_ATTR_BOLD,
+                "Disasm: w:Watch r:Regs t:Step g:Go");
+    } else if (gHpRt.GuestValid) {
+      HpUiText (x + 2, 2, rem, HpColFg, HpColBarBg, 0, "guest CPL%u %s%s", gHpRt.GuestCpl,
+                gHpRt.GuestMode ? gHpRt.GuestMode : "?", gHpRt.GuestPaging ? "+paging" : "");
+    } else if (Reason && *Reason) {
+      HpUiText (x + 2, 2, rem, HpColYellow, HpColBarBg, 0, "! %s", Reason);
+    }
+  }
+
+  /* Row 3: Breadcrumb (strictly clamped against right-side global hints). */
+  {
+    UINTN rightCol = cols > 48 ? (cols - 47) : cols;
+    UINTN crumbMax = rightCol > 3 ? (rightCol - 3) : (cols > 2 ? cols - 2 : 0);
+
+    if (SubTitle && *SubTitle) {
+      HpUiText (1, 3, crumbMax, HpColTeal, HpColBarBg, HP_ATTR_BOLD, "Main > %s > %s", HpUiTabName (Active), SubTitle);
+    } else {
+      HpUiText (1, 3, crumbMax, HpColMuted, HpColBarBg, 0, "Main > %s", HpUiTabName (Active));
+    }
+
+    if (cols > 48) {
+      HpUiText (rightCol, 3, 46, HpColMuted, HpColBarBg, 0,
+                "F5:Play F6:Stop F4:Disasm f:FS B:BIOS i:Info");
+    }
+  }
+
+  /* Row 4: Full-width bottom rule. */
+  for (i = 0; i < cols; i++) HpUiPutCp (i, 4, HP_G_H, HpColBorder, HpColBarBg, 0);
 }
 
-/* Footer: keycaps for the active tab (zensmu draw_footer). */
-/**
- * @brief Ui draw footer.
- *
- * @param Active
- * @param Modal
- */
+/* Footer: context-sensitive keycaps derived from the real keymap (zero dead shortcuts). */
 VOID HpUiDrawFooter (HP_UI_TAB Active, BOOLEAN Modal)
 {
-  UINTN y = HpUiRows () - 1, x = 1;
+  UINTN cols = HpUiCols (), y = HpUiRows () - 1, x = 1;
 
-  HpUiFill (0, y, HpUiCols (), 1, HpColBarBg);
+  if (HpUiRows () < 2) return;
+  HpUiFill (0, y, cols, 1, HpColBarBg);
 
   if (Modal) {
     x += HpUiKeycap (x, y, "y/Enter", "Confirm");
@@ -179,27 +233,98 @@ VOID HpUiDrawFooter (HP_UI_TAB Active, BOOLEAN Modal)
     return;
   }
 
-  x += HpUiKeycap (x, y, "1-9/Tab", "Tabs");
+  if (HpUiFacadeIsOpen ()) {
+    HP_UI_COMMAND active = HpUiFacadeActiveCommand ();
+    if (active == HpCmdFiles) {
+      x += HpUiKeycap (x, y, "↑↓/PgUp/Dn", "Nav");
+      x += HpUiKeycap (x, y, "Enter", "Open/Pick");
+      x += HpUiKeycap (x, y, "Bksp", "Up");
+      HpUiKeycap (x, y, "Esc", "Close");
+      return;
+    }
+    if (active == HpCmdBios) {
+      x += HpUiKeycap (x, y, "Enter", "Browse FS");
+      x += HpUiKeycap (x, y, "s", "Save Config");
+      x += HpUiKeycap (x, y, "c", "Default OVMF");
+      HpUiKeycap (x, y, "Esc", "Close");
+      return;
+    }
+    if (active == HpCmdHelp) {
+      x += HpUiKeycap (x, y, "↑↓/PgUp/Dn", "Scroll");
+      HpUiKeycap (x, y, "Esc", "Close");
+      return;
+    }
+    if (active == HpCmdShell) {
+      x += HpUiKeycap (x, y, "Enter", "Run Cmd");
+      x += HpUiKeycap (x, y, "PgUp/Dn", "Scroll");
+      HpUiKeycap (x, y, "Esc/F10", "Close");
+      return;
+    }
+    if (active == HpCmdDisasm) {
+      x += HpUiKeycap (x, y, "w", "Toggle Watch");
+      x += HpUiKeycap (x, y, "Enter", "Cmd");
+      HpUiKeycap (x, y, "Esc", "Close");
+      return;
+    }
+    if (active == HpCmdSysinfo) {
+      HpUiKeycap (x, y, "Esc", "Close");
+      return;
+    }
+    if (active == HpCmdSmramMem) {
+      x += HpUiKeycap (x, y, "x", "Export");
+      HpUiKeycap (x, y, "Esc", "Close");
+      return;
+    }
+    if (active == HpCmdNt || active == HpCmdSmram) {
+      x += HpUiKeycap (x, y, "Tab/↑↓", "Field");
+      x += HpUiKeycap (x, y, "[/]", "Struct");
+      x += HpUiKeycap (x, y, "Enter", "Edit");
+      x += HpUiKeycap (x, y, "F5", "Apply");
+      if (active == HpCmdNt) x += HpUiKeycap (x, y, "x", "Export");
+      HpUiKeycap (x, y, "Esc", "Close");
+      return;
+    }
+    x += HpUiKeycap (x, y, "↑↓", "Sel");
+    if (active == HpCmdDb) x += HpUiKeycap (x, y, "[/]", "db/dbx");
+    x += HpUiKeycap (x, y, "Enter", active == HpCmdBcd ? "Toggle" : "Pick");
+    if (active == HpCmdDb || active == HpCmdBcd) x += HpUiKeycap (x, y, "F5", "Apply");
+    if (active == HpCmdEsp || active == HpCmdNvram) x += HpUiKeycap (x, y, "x", "Export");
+    HpUiKeycap (x, y, "Esc", "Close");
+    return;
+  }
+
+  x += HpUiKeycap (x, y, "1-0/Tab", "Tabs");
   x += HpUiKeycap (x, y, "↑↓", "Sel");
 
   if (Active == HpTabBoot) {
-    x += HpUiKeycap (x, y, "[/]", "Section");
-    x += HpUiKeycap (x, y, "←→", "Option");
     x += HpUiKeycap (x, y, "Enter", "Boot");
-    x += HpUiKeycap (x, y, "d", "Dry-run");
-    x += HpUiKeycap (x, y, "e", "Cmdline");
-    x += HpUiKeycap (x, y, "s", "Default");
-    x += HpUiKeycap (x, y, "u", "Undo");
-    x += HpUiKeycap (x, y, "R", "Rollback");
+    x += HpUiKeycap (x, y, "A", "Arch");
+    x += HpUiKeycap (x, y, "f", "FS");
+    x += HpUiKeycap (x, y, "d", "Dry");
+    x += HpUiKeycap (x, y, "e", "Cmd");
+    x += HpUiKeycap (x, y, "b", "Brk0");
+    x += HpUiKeycap (x, y, "U", "UndoAll");
   } else if (Active == HpTabSettings) {
     x += HpUiKeycap (x, y, "←→", "Step");
-    x += HpUiKeycap (x, y, "a/Enter", "Dry-run+Apply");
+    x += HpUiKeycap (x, y, "a/Enter", "Apply/Pick");
+    x += HpUiKeycap (x, y, "s", "Save");
     x += HpUiKeycap (x, y, "u", "Undo");
-    x += HpUiKeycap (x, y, "R", "Rollback");
+    x += HpUiKeycap (x, y, "U", "Rollback");
+  } else if (Active == HpTabSecureBoot) {
+    x += HpUiKeycap (x, y, "E", "ESP");
+    x += HpUiKeycap (x, y, "K", "NVRAM");
+    x += HpUiKeycap (x, y, "D", "db/dbx");
+    x += HpUiKeycap (x, y, "C", "BCD");
+  } else if (Active == HpTabBreakpoints) {
+    x += HpUiKeycap (x, y, "Enter", "Toggle");
+  } else if (Active == HpTabMemory) {
+    x += HpUiKeycap (x, y, "r", "Refresh");
   }
 
-  x += HpUiKeycap (x, y, "c", "Console");
-  x += HpUiKeycap (x, y, "g", "Go");
-  x += HpUiKeycap (x, y, "F10", "Shell");
-  HpUiKeycap (x, y, "?", "Help");
+  if (x + 12 < cols) x += HpUiKeycap (x, y, "F1", "Help");
+  if (x + 12 < cols) x += HpUiKeycap (x, y, "F10", "Shell");
+  if (x + 12 < cols) x += HpUiKeycap (x, y, "R", "Reboot");
+  if (x + 12 < cols) x += HpUiKeycap (x, y, "M", "SMRAM");
+  if (x + 10 < cols) x += HpUiKeycap (x, y, "n", "NT");
+  if (x + 12 < cols) HpUiKeycap (x, y, "c", "Console");
 }

@@ -16,7 +16,8 @@
 #   --gdb          gdbstub on :1234 (attach with scripts/debug-qemu.sh)
 #   --wait         with --gdb: start paused
 #   --guest FILE   copy a guest image to \images\ on the ESP
-#   --config FILE  hyperprobe.toml to put on the ESP (default config/hyperprobe.toml)
+#   --config FILE  hyperprobe.toml for ESP + host QEMU config ([boot].bios_image / [host].ovmf_code)
+#   --bios FILE    override OVMF/BIOS firmware image (overrides hyperprobe.toml)
 #   -- ARGS        pass ARGS to qemu-system-x86_64
 # QMP listens on 127.0.0.1:4444 (tools/smram_dump.py, hyperprobe nmi); serial on stdio.
 set -euo pipefail
@@ -25,7 +26,8 @@ set -euo pipefail
 
 usage() { hp_usage; }
 
-variant=svm smoke=0
+variant=svm smoke=0 smoke_vmm=0
+cfg_file="$HP_ROOT/config/hyperprobe.toml"
 esp_args=()
 passthru=()   # raw QEMU arguments after "--"; appended last so variant options are not swallowed
 qemu_args=(--qmp 4444 --workdir "$HP_RUN" --debugcon "$HP_RUN/debugcon.log")
@@ -34,15 +36,18 @@ while [ $# -gt 0 ]; do
     -h|--help) usage; exit 0 ;;
     svm|vmx|smm|secureboot) variant="$1" ;;
     --smoke) smoke=1 ;;
+    --smoke-vmm) smoke=1; smoke_vmm=1 ;;
     --gdb) qemu_args+=(--gdb) ;;
     --wait) qemu_args+=(--wait-gdb) ;;
     --guest) esp_args+=(--guest "$2"); shift ;;
-    --config) esp_args+=(--config "$2"); shift ;;
+    --config) cfg_file="$2"; esp_args+=(--config "$2"); shift ;;
+    --bios|--ovmf-code) qemu_args+=(--bios "$2"); shift ;;
     --) shift; passthru=("$@"); break ;;
     *) hp_die "unknown option '$1' (see --help)" ;;
   esac
   shift
 done
+if [ -f "$cfg_file" ]; then qemu_args+=(--config "$cfg_file"); fi
 
 case "$variant" in
   svm) qemu_args+=(--cpu-vendor amd --accel tcg) ;;
@@ -68,6 +73,7 @@ esac
 
 mkdir -p "$HP_RUN"
 [ $smoke = 1 ] && esp_args+=(--selftest) && qemu_args+=(--smoke)
+[ $smoke_vmm = 1 ] && esp_args+=(--selftest-vmm)
 "$HP_ROOT/scripts/mkesp.sh" -o "$HP_RUN/esp.img" ${esp_args[@]+"${esp_args[@]}"}
 hp_log "variant: $variant"
 if [ ${#passthru[@]} -gt 0 ]; then qemu_args+=(-- "${passthru[@]}"); fi

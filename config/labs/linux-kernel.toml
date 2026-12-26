@@ -1,0 +1,22 @@
+# Linux kernel debug lab.
+# Fetch a Debian image with scripts/labs/fetch-debian.sh, or point path at
+# a kernel. The session parses linux_banner, the KASLR slide, and tasks.
+[boot]
+default = "linux-kernel"
+timeout = 5
+tui = true
+
+[vmm]
+backend = "auto"
+
+[target.linux-kernel]
+kind = "iso"
+path = "_out/labs/debian-mini.iso"
+
+[debug]
+break_on_kernel_entry = true
+log_level = "info"
+log_sinks = ["conout", "serial"]
+
+[introspect]
+profile = "_out/labs/linux-offsets.json"

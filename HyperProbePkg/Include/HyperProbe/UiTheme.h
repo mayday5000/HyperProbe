@@ -42,26 +42,30 @@ typedef struct {
 } HP_UI_RGB;
 extern CONST HP_UI_RGB gHpPalette[HpColCount];
 
-/* Cell attributes. */
-#define HP_ATTR_BOLD  0x01
-#define HP_ATTR_UNDER 0x02
+/* Cell attributes. Bit flags, so an enum. */
+enum {
+  HP_ATTR_BOLD = 0x01,
+  HP_ATTR_UNDER = 0x02
+};
 
-/* Glyphs (Unicode; every backend maps the ones it cannot draw). */
-#define HP_G_H      0x2500 /* ─ */
-#define HP_G_V      0x2502 /* │ */
-#define HP_G_TL     0x256D /* ╭ rounded (ConOut fallback ┌ 0x250C) */
-#define HP_G_TR     0x256E /* ╮ (┐ 0x2510) */
-#define HP_G_BR     0x256F /* ╯ (┘ 0x2518) */
-#define HP_G_BL     0x2570 /* ╰ (└ 0x2514) */
-#define HP_G_SEL    0x25B8 /* ▸ selection marker (ConOut fallback ► 0x25BA) */
-#define HP_G_FULL   0x2588 /* █ */
-#define HP_G_LIGHT  0x2591 /* ░ */
-#define HP_G_DOT    0x00B7 /* · */
-#define HP_G_BULLET 0x25CF /* ● */
-#define HP_G_UP     0x2191
-#define HP_G_DOWN   0x2193
-#define HP_G_LEFT   0x2190
-#define HP_G_RIGHT  0x2192
+/* Box-drawing and marker glyphs. Plain code points. */
+enum {
+  HP_G_H = 0x2500,
+  HP_G_V = 0x2502,
+  HP_G_TL = 0x256D,
+  HP_G_TR = 0x256E,
+  HP_G_BR = 0x256F,
+  HP_G_BL = 0x2570,
+  HP_G_SEL = 0x25B8,
+  HP_G_FULL = 0x2588,
+  HP_G_LIGHT = 0x2591,
+  HP_G_DOT = 0x00B7,
+  HP_G_BULLET = 0x25CF,
+  HP_G_UP = 0x2191,
+  HP_G_DOWN = 0x2193,
+  HP_G_LEFT = 0x2190,
+  HP_G_RIGHT = 0x2192
+};
 
 /* Bitmap font for the framebuffer backends (Ui/FontTerminus8x16.c). */
 typedef struct {

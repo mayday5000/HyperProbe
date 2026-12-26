@@ -21,7 +21,10 @@ global HpAsmLgdt, HpAsmLidt, HpAsmSgdt, HpAsmSidt, HpAsmLtr, HpAsmStr
 global HpAsmReadCr0, HpAsmReadCr2, HpAsmReadCr3, HpAsmReadCr4
 global HpAsmWriteCr0, HpAsmWriteCr3, HpAsmWriteCr4
 global HpAsmReadMsr, HpAsmWriteMsr, HpAsmReadRflags, HpAsmCli, HpAsmSti
-global HpAsmXsave, HpAsmXrstor, HpAsmXgetbv, HpAsmReloadSegments
+global HpAsmXsave, HpAsmXrstor, HpAsmXgetbv, HpAsmXsetbv, HpAsmReloadSegments
+global HpAsmSafeRdmsr, HpAsmSafeWrmsr, HpAsmSafeRead64, HpAsmSafeCopy
+global HpAsmVmcall, HpAsmVmmcall
+global HpAsmExTableStart, HpAsmExTableEnd
 
 ;--- descriptor tables ---------------------------------------------------------
 ; VOID HpAsmLgdt (CONST HP_DTR *Gdtr)  ; RCX -> {UINT16 Limit; UINT64 Base} packed
@@ -101,6 +104,86 @@ HpAsmXgetbv:
             or  rax, rdx
             ret
 
+; VOID HpAsmXsetbv (UINT32 Index, UINT64 Value)
+HpAsmXsetbv:
+            mov eax, edx
+            shr rdx, 32
+            xsetbv
+            ret
+
+;--- fault-safe MSR & memory accessors (__hp_extable) --------------------------
+; UINT8 HpAsmSafeRdmsr (UINT32 Index, UINT64 *OutVal) -> 1 ok, 0 #GP
+HpAsmSafeRdmsr:
+            mov r8, rdx
+.rdmsr_fault:
+            rdmsr
+            shl rdx, 32
+            or  rax, rdx
+            mov [r8], rax
+            mov eax, 1
+            ret
+.rdmsr_fail:
+            xor eax, eax
+            ret
+
+; UINT8 HpAsmSafeWrmsr (UINT32 Index, UINT64 Value) -> 1 ok, 0 #GP
+HpAsmSafeWrmsr:
+            mov eax, edx
+            shr rdx, 32
+.wrmsr_fault:
+            wrmsr
+            mov eax, 1
+            ret
+.wrmsr_fail:
+            xor eax, eax
+            ret
+
+; UINT8 HpAsmSafeRead64 (UINT64 Addr, UINT64 *OutVal) -> 1 ok, 0 #PF/#GP
+HpAsmSafeRead64:
+.read64_fault:
+            mov rax, [rcx]
+            mov [rdx], rax
+            mov eax, 1
+            ret
+.read64_fail:
+            xor eax, eax
+            ret
+
+; UINT8 HpAsmSafeCopy (VOID *Dst, CONST VOID *Src, UINT64 Len) -> 1 ok, 0 fault
+HpAsmSafeCopy:
+            test r8, r8
+            jz   .copy_ok
+.copy_fault:
+            mov  al, [rdx]
+            mov  [rcx], al
+            inc  rdx
+            inc  rcx
+            dec  r8
+            jnz  .copy_fault
+.copy_ok:
+            mov  eax, 1
+            ret
+.copy_fail:
+            xor  eax, eax
+            ret
+
+;--- guest hypercall instructions ----------------------------------------------
+; UINT64 HpAsmVmcall (UINT64 Fn, UINT64 Arg1, UINT64 Arg2)
+HpAsmVmcall:
+            mov rax, rcx
+            mov rcx, rdx
+            mov rdx, r8
+            vmcall
+            ret
+
+; UINT64 HpAsmVmmcall (UINT64 Fn, UINT64 Arg1, UINT64 Arg2)
+HpAsmVmmcall:
+            mov rax, rcx
+            mov rcx, rdx
+            mov rdx, r8
+            vmmcall
+            ret
+
 ;--- segment reload after LGDT ------------------------------------------------
 ; VOID HpAsmReloadSegments (UINT16 Cs, UINT16 Ds)
 ; Far-return trick: CS can only be reloaded by a far control transfer.
@@ -118,3 +201,12 @@ HpAsmReloadSegments:
             push rax                  ; return RIP
             retfq
 .reloaded:  ret
+
+    SECTION .rodata
+align 8
+HpAsmExTableStart:
+    dq HpAsmSafeRdmsr.rdmsr_fault,   HpAsmSafeRdmsr.rdmsr_fail
+    dq HpAsmSafeWrmsr.wrmsr_fault,   HpAsmSafeWrmsr.wrmsr_fail
+    dq HpAsmSafeRead64.read64_fault, HpAsmSafeRead64.read64_fail
+    dq HpAsmSafeCopy.copy_fault,     HpAsmSafeCopy.copy_fail
+HpAsmExTableEnd:

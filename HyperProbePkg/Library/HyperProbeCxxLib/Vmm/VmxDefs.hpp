@@ -72,9 +72,23 @@ enum class Field : u32 {
   ExitIntrError = 0x4406,
   ExitInstrLen = 0x440C,
   GuestEsLimit = 0x4800,
+  GuestCsLimit = 0x4802,
+  GuestSsLimit = 0x4804,
+  GuestDsLimit = 0x4806,
+  GuestFsLimit = 0x4808,
+  GuestGsLimit = 0x480A,
+  GuestLdtrLimit = 0x480C,
+  GuestTrLimit = 0x480E,
   GuestGdtrLimit = 0x4810,
   GuestIdtrLimit = 0x4812,
   GuestEsAr = 0x4814,
+  GuestCsAr = 0x4816,
+  GuestSsAr = 0x4818,
+  GuestDsAr = 0x481A,
+  GuestFsAr = 0x481C,
+  GuestGsAr = 0x481E,
+  GuestLdtrAr = 0x4820,
+  GuestTrAr = 0x4822,
   GuestInterruptibility = 0x4824,
   GuestActivityState = 0x4826,
   GuestSysenterCs = 0x482A,
@@ -91,14 +105,21 @@ enum class Field : u32 {
   GuestCr3 = 0x6802,
   GuestCr4 = 0x6804,
   GuestEsBase = 0x6806,
+  GuestCsBase = 0x6808,
+  GuestSsBase = 0x680A,
+  GuestDsBase = 0x680C,
   GuestFsBase = 0x680E,
   GuestGsBase = 0x6810,
+  GuestLdtrBase = 0x6812,
+  GuestTrBase = 0x6814,
   GuestGdtrBase = 0x6816,
   GuestIdtrBase = 0x6818,
   GuestDr7 = 0x681A,
   GuestRsp = 0x681C,
   GuestRip = 0x681E,
   GuestRflags = 0x6820,
+  GuestSysenterEsp = 0x6824,
+  GuestSysenterEip = 0x6826,
   HostCr0 = 0x6C00,
   HostCr3 = 0x6C02,
   HostCr4 = 0x6C04,
@@ -107,6 +128,8 @@ enum class Field : u32 {
   HostTrBase = 0x6C0A,
   HostGdtrBase = 0x6C0C,
   HostIdtrBase = 0x6C0E,
+  HostSysenterEsp = 0x6C10,
+  HostSysenterEip = 0x6C12,
   HostRsp = 0x6C14,
   HostRip = 0x6C16,
 };
@@ -133,6 +156,15 @@ enum class Exit : u32 {
   Cpuid = 10,
   Hlt = 12,
   Vmcall = 18,
+  Vmclear = 19,
+  Vmlaunch = 20,
+  Vmptrld = 21,
+  Vmptrst = 22,
+  Vmread = 23,
+  Vmresume = 24,
+  Vmwrite = 25,
+  Vmxoff = 26,
+  Vmxon = 27,
   CrAccess = 28,
   Io = 30,
   Rdmsr = 31,
@@ -143,6 +175,7 @@ enum class Exit : u32 {
   EptMisconfig = 49,
   PreemptionTimer = 52,
   Xsetbv = 55,
+  Vmfunc = 59,
 };
 
 // Execution controls (SDM 25.6). Requested values are filtered through the
@@ -154,6 +187,8 @@ inline constexpr u32 VirtualNmis = u32 (bit (5));
 inline constexpr u32 PreemptionTimer = u32 (bit (6)); ///< hotkey/serial polling
 } // namespace pin
 namespace proc { // Primary processor-based (25.6.2)
+inline constexpr u32 Cr3LoadExiting = u32 (bit (15));  ///< MOV to CR3 -> VM exit (Session tracking)
+inline constexpr u32 Cr3StoreExiting = u32 (bit (16));
 inline constexpr u32 UseIoBitmaps = u32 (bit (25));
 
 inline constexpr u32 MonitorTrapFlag = u32 (bit (27)); ///< single-step

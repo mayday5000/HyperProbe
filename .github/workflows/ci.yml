@@ -32,7 +32,11 @@ jobs:
       - name: Install toolchain
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends build-essential g++ nasm
       - name: Build HyperProbe.efi (includes check-ctors)
-        run: make build && make check
+        run: make build && make check && make check-hygiene
+      - name: Verify Clang freestanding build
+        run: |
+          sudo apt-get install -y --no-install-recommends clang
+          make OUT=_out_clang CC=clang CXX=clang++ build check-ctors
       - uses: actions/upload-artifact@v4
         with:
           name: HyperProbe-standalone
@@ -71,11 +75,18 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+      - name: Install native test libraries
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libcapstone-dev libhivex-dev
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: python -m pip install pytest
+      - run: python -m pip install pytest python-registry
       - run: make test
+      - name: Validate all TOML configs
+        run: |
+          for f in config/hyperprobe.toml config/examples/*.toml config/labs/*.toml; do
+            PYTHONPATH=tools python3 -m hyperprobe_tools config "$f"
+          done
 
   lint:
     name: lint (clang-format, clang-tidy, ruff, shellcheck, config)
@@ -104,6 +115,8 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends build-essential g++ nasm qemu-system-x86 ovmf python3
       - name: Boot headless (SVM path, TCG) and run the self test
         run: make smoke
+      - name: Boot headless (SVM path, TCG) and run live VMM launch + devirt self test
+        run: make smoke-vmm
       - name: Build the hybrid ISO
         run: make iso
       - if: always()

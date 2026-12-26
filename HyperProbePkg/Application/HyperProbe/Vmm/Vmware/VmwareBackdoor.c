@@ -19,56 +19,48 @@
 #include <HyperProbe/Vmm.h>
 
 /* -------------------------------------------------------------------------- */
-/* Protocol constants                                                         */
+/* Protocol & CPUID hypervisor-leaf constants                                 */
 /* -------------------------------------------------------------------------- */
-#define HP_BDOOR_LOW16_MASK           0xFFFFu
+enum {
+  HP_BDOOR_LOW16_MASK        = 0xFFFFu,
 
-/** @brief Guest CPL values. */
-#define HP_CPL_KERNEL                 0u
-#define HP_CPL_USER                   3u
+  /* Guest CPL values. */
+  HP_CPL_KERNEL              = 0u,
+  HP_CPL_USER                = 3u,
 
-/** @brief Backdoor commands (open-vm-tools numbering). */
-#define BDOOR_CMD_GETMHZ              1u
-#define BDOOR_CMD_GETVERSION          10u
-#define BDOOR_CMD_GETHWVERSION        17u
-#define BDOOR_CMD_GETUUID             19u
-#define BDOOR_CMD_GET_VCPU_INFO       68u
-#define BDOOR_CMD_HYPERPROBE          0x4253u   /* 'BS' — private extension */
-#define VMX_TYPE_WORKSTATION          4u
+  /* Backdoor commands (open-vm-tools numbering). */
+  BDOOR_CMD_GETMHZ           = 1u,
+  BDOOR_CMD_GETVERSION       = 10u,
+  BDOOR_CMD_GETHWVERSION     = 17u,
+  BDOOR_CMD_GETUUID          = 19u,
+  BDOOR_CMD_GET_VCPU_INFO    = 68u,
+  BDOOR_CMD_HYPERPROBE       = 0x4253u,   /* 'BS' — private extension */
+  VMX_TYPE_WORKSTATION       = 4u,
 
-/** @brief Protocol version returned in EAX by GETVERSION. */
-#define BDOOR_PROTOCOL_VERSION        6u
+  /* Protocol / virtual hardware version & features. */
+  BDOOR_PROTOCOL_VERSION     = 6u,
+  BDOOR_HW_VERSION           = 19u,
+  BDOOR_VCPU_FEATURES_NONE   = 0u,
 
-/** @brief Virtual hardware version returned by GETHWVERSION. */
-#define BDOOR_HW_VERSION              19u
+  /* Synthetic UUID halves returned by GETUUID ('BSVM' / marker). */
+  BDOOR_UUID_EAX             = 0x42534256u, /* 'BSVM' */
+  BDOOR_UUID_EBX             = 0x4D4D0001u,
 
-/** @brief No special vCPU features. */
-#define BDOOR_VCPU_FEATURES_NONE      0u
+  /* HyperProbe private-command signature. */
+  BDOOR_HYPERPROBE_SIGNATURE = 0x42530001u,
 
-/** @brief Synthetic UUID halves returned by GETUUID ('BSVM' / marker). */
-#define BDOOR_UUID_EAX                0x42534256u   /* 'BSVM' */
-#define BDOOR_UUID_EBX                0x4D4D0001u
+  /* CPUID hypervisor-leaf constants. */
+  HP_CPUID_HV_VENDOR         = 0x40000000u,
+  HP_CPUID_HV_TIMING         = 0x40000010u,
 
-/** @brief HyperProbe private-command signature. */
-#define BDOOR_HYPERPROBE_SIGNATURE    0x42530001u
-
-/* -------------------------------------------------------------------------- */
-/* CPUID hypervisor-leaf constants                                            */
-/* -------------------------------------------------------------------------- */
-#define HP_CPUID_HV_VENDOR            0x40000000u
-
-/** @brief Highest hypervisor leaf we implement (also the timing leaf). */
-#define HP_CPUID_HV_TIMING            0x40000010u
-
-/** @brief "VMwareVMware" packed little-endian into EBX, ECX, EDX. */
-#define HP_VMWARE_VENDOR_EBX          0x61774D56u   /* 'VMwa' */
-#define HP_VMWARE_VENDOR_ECX          0x4D566572u   /* 'reVM' */
-#define HP_VMWARE_VENDOR_EDX          0x65726177u   /* 'ware' */
-#define HP_KHZ_PER_MHZ                1000u
-#define HP_APIC_BUS_KHZ               1000000u
-
-/** @brief Fallback TSC frequency until phase-2 calibration. */
-#define HP_TSC_MHZ_DEFAULT            2000u
+  /* "VMwareVMware" packed little-endian into EBX, ECX, EDX. */
+  HP_VMWARE_VENDOR_EBX       = 0x61774D56u, /* 'VMwa' */
+  HP_VMWARE_VENDOR_ECX       = 0x4D566572u, /* 'reVM' */
+  HP_VMWARE_VENDOR_EDX       = 0x65726177u, /* 'ware' */
+  HP_KHZ_PER_MHZ             = 1000u,
+  HP_APIC_BUS_KHZ            = 1000000u,
+  HP_TSC_MHZ_DEFAULT         = 2000u
+};
 
 /* -------------------------------------------------------------------------- */
 /* State                                                                      */
@@ -141,14 +133,14 @@ BOOLEAN HpVmwareBackdoorHandle(HP_GPRS *guest, UINT8 cpl, BOOLEAN allowUser)
 /* CPUID leaf emulation                                                       */
 /* -------------------------------------------------------------------------- */
 /**
- * @brief Vmware cpuid leaf.
+ * @brief Emulate VMware hypervisor CPUID leaves (0x40000000 / 0x40000010).
  *
- * @param leaf
- * @param eax
- * @param ebx
- * @param ecx
- * @param (leaf
- * @return
+ * @param leaf  CPUID leaf number (EAX input).
+ * @param eax   Receives emulated EAX.
+ * @param ebx   Receives emulated EBX.
+ * @param ecx   Receives emulated ECX.
+ * @param edx   Receives emulated EDX.
+ * @return TRUE if the leaf was handled, FALSE otherwise.
  */
 BOOLEAN HpVmwareCpuidLeaf(UINT32 leaf,
                           UINT32 *eax,

@@ -15,36 +15,26 @@
 #include "HyperProbe.h"
 
 /* -------------------------------------------------------------------------- */
-/* x86-64 paging geometry                                                     */
-/* -------------------------------------------------------------------------- */
+/* x86-64 paging geometry. Plain counts are an enum; bit masks stay macros. */
 
-/** @brief Shift for a 4 KiB page (offset bits). */
-#define HP_PAGE_SHIFT                 12u
+enum {
+  HP_PAGE_SHIFT = 12,
+  HP_PTE_INDEX_BITS = 9,
+  HP_PTE_ENTRY_SIZE = 8,
+  HP_PAGING_LEVELS_4 = 4,
+  HP_PAGING_LEVELS_5 = 5,
+  HP_PHYS_ADDR_BITS_DEFAULT = 36,
+  HP_CANONICAL_BITS_LA48 = 48,
+  HP_CANONICAL_BITS_LA57 = 57,
+  HP_HEXDUMP_BYTES_PER_ROW = 16,
+  HP_HEXDUMP_LINE_CAPACITY = 100,
+  HP_ASCII_PRINTABLE_MIN = 0x20,
+  HP_ASCII_PRINTABLE_MAX = 0x7F,
+  HP_MAP_DUMP_MAX_LINES = 400
+};
 
-/** @brief Bits used to index one page-table level (512 entries). */
-#define HP_PTE_INDEX_BITS             9u
-
-/** @brief Mask for a page-table index. */
-#define HP_PTE_INDEX_MASK             ((1u << HP_PTE_INDEX_BITS) - 1u) /* 0x1FF */
-
-/** @brief Size of one page-table entry in bytes. */
-#define HP_PTE_ENTRY_SIZE             8u
-
-/** @brief Number of entries in one page-table page. */
-#define HP_PTE_ENTRIES_PER_TABLE      (1u << HP_PTE_INDEX_BITS) /* 512 */
-
-/** @brief 4-level paging. */
-#define HP_PAGING_LEVELS_4            4u
-
-/** @brief 5-level paging (LA57). */
-#define HP_PAGING_LEVELS_5            5u
-
-/** @brief Fallback physical-address width when CPUID did not report one. */
-#define HP_PHYS_ADDR_BITS_DEFAULT     36u
-
-/** @brief Canonical-address bit counts. */
-#define HP_CANONICAL_BITS_LA48        48u
-#define HP_CANONICAL_BITS_LA57        57u
+#define HP_PTE_INDEX_MASK        ((1u << HP_PTE_INDEX_BITS) - 1u)
+#define HP_PTE_ENTRIES_PER_TABLE (1u << HP_PTE_INDEX_BITS)
 
 /** @brief Start of the kernel half for 48-bit and 57-bit canonical addresses. */
 #define HP_KERNEL_HALF_LA48           0xFFFF800000000000ULL
@@ -66,15 +56,7 @@
 #define HP_PTE_NX                     HP_BIT(63)  /* No-Execute (requires EFER.NXE) */
 #define HP_PTE_ADDR_MASK              0x000FFFFFFFFFF000ULL
 
-/* -------------------------------------------------------------------------- */
-/* Hex dump and map dump limits                                               */
-/* -------------------------------------------------------------------------- */
-
-#define HP_HEXDUMP_BYTES_PER_ROW      16u
-#define HP_HEXDUMP_LINE_CAPACITY      100u
-#define HP_ASCII_PRINTABLE_MIN        0x20u
-#define HP_ASCII_PRINTABLE_MAX        0x7Fu
-#define HP_MAP_DUMP_MAX_LINES         400u
+/* Hex dump limits are in the enum above. */
 
 /* -------------------------------------------------------------------------- */
 /* Types                                                                      */
@@ -189,5 +171,7 @@ VOID HpUefiMemMapDump(VOID);
 
 /** @brief Host accessor that assumes identity mapping (VA == PA). */
 extern HP_MEM_ACCESSOR gHpHostIdentityAccessor;
+/** Initialise a guest physical memory accessor backed by active SLAT (EPT/NPT) + HpSafeCopy. */
+VOID HpGuestMemAccessorInit (OUT HP_MEM_ACCESSOR *Out);
 
 #endif /* HP_MEMVIEW_H_ */

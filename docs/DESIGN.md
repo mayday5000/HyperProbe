@@ -6,13 +6,17 @@ Linux (or Windows) early kernel → user space, with Secure Boot, TPM, SMM and p
 from one zensmu‑style UI. It is a debugger, not a product hypervisor: one guest, identity‑mapped,
 pass‑through devices, minimal exits.
 
-> Status (0.1.0‑dev, early development, 2026‑12‑05): the UEFI application, config, boot policy,
-> zensmu UI (all four backends), Secure Boot audit, memory viewer, OS detection, SMM/CSME/AMD‑SMU
-> probes, `[break]` rule parsing, the C++23 core library (kstd, CRTP VT‑x/SVM backends, exit
-> dispatch, stage machine, PE parser, self test), the NASM low layer and the Python host tooling
-> are implemented and build with both the standalone Makefile and EDK2 (`-Werror`). The VT‑x and
-> SVM backends probe hardware and are interface‑complete; phase 2 makes them launch. See
-> [`ROADMAP.md`](ROADMAP.md) and the layering/coding rules in [`CODING.md`](CODING.md).
+> Status (0.1.23-dev, 2026-12-26): the UEFI application, lossless config (`target_arch`, `target_file`,
+> `bios_image`, `[host]`/`[introspect]`/`[secureboot]`/`[platform]`/`[assist]`), bounds-checked boot
+> policy, 10-tab zensmu UI (all four backends + MVI `UiFacade` popups + attached multi-volume UEFI FS
+> browser), Secure Boot & BCD `regf` audit, EPT/NPT memory viewer, OS detection, SMM/CSME/AMD-SMU
+> probes, `[break]` rule engine (rings 3..−3 + VTL/Session), the C++23 core library (`kstd`, live
+> VT-x/EPT & SVM/NPT backends with SMP, >4 GiB SLAT & 4 KiB host-private cloaking,
+> `VtlSessionTracker`, Dual-Vendor L0 `NestedVirt`, freestanding `GdbStub`, static `__hp_extable`
+> safe RDMSR/copy, PE parser, self test), NASM trampolines, and Python host tooling all build with
+> both the standalone Makefile and EDK2 (`-Werror`) and pass 29 ASan/UBSan host suites, pytest, 7
+> hygiene gates, plus live QEMU/OVMF `--smoke` and `--smoke-vmm` tests. See [`ROADMAP.md`](ROADMAP.md)
+> and [`CODING.md`](CODING.md).
 
 Contents
 1. Goals, non‑goals, execution contexts
@@ -211,6 +215,23 @@ and the function is in the capability mask granted by config (llm.asm review les
 VMMCALL). Functions: PING, BREAK, LOG (GVA,len, bounded copy with page‑walk checks), MARK_EVENT
 (boot milestones). VMware backdoor is a separate, opt‑in surface (§14).
 
+### 4.7 VTL 0 / VTL 1, Windows Session Tracking & Dual-Vendor L0 Nested Hyper-V
+- **VTL 0 / VTL 1 tracking (`VtlSessionTracker.hpp`)**: intercepts Microsoft Hypervisor TLFS
+  hypercalls `HvCallEnterVtl (0x0011)` (including fast `RCX[16]=1` target VTL in `RDX[3:0]`) and
+  `HvCallReturnFromVtl (0x0012)` in both Nested L0 (`vsm_mode = "l0"`/`"auto"`) and Bare-Metal L1
+  (`vsm_mode = "l1"`) modes, plus detects asynchronous interrupt-driven VTL 1 → VTL 0 preemptions.
+- **Dual-Vendor L0 Nested Hyper-V (`NestedVirt.hpp`, `VmmPolicy.hpp`)**: when `nested_virt = true`,
+  L0 HyperProbe shadows Intel `VMCS12` / `HvEnlightenedVmcs` (`eVMCS`, `evmcs_mode = disable|parse`,
+  exits `19..27`) for `hvix64.exe` and AMD `VMCB12` / `VMCB02` / `eVMCB12` (GPA-in-`RAX` on `VMRUN
+  0x80`, Clean Bits 4/5/2 invalidation) for `hvax64.exe`, reflecting L2 `VMCALL`/`VMMCALL` back to
+  L1 without advancing L2 `RIP`, and preserving L1 `IA32_FEATURE_CONTROL`/`IA32_VMX_*`/`EFER.SVME`
+  visibility even when `hide_hypervisor = true`.
+- **Windows Session Manager correlation (`WinIntrospect.c`, `VtlSessionTracker.hpp`)**: resolves
+  `SessionId` zero-PDB via `KPCR (GS_BASE) -> CurrentThread -> ApcState.Process -> EPROCESS.Session
+  -> _MM_SESSION_SPACE.SessionId` (`HpNtResolveCurrentSession`), caches `CR3 & ~0xFFFULL -> SessionId`
+  in an O(1) 256-slot open-addressing hash map guarded by `kstd::SpinLock`, drives the top-bar
+  `Ring # | [VTL 0/1] [Sess #]` pills, and enforces `[break] vtl` / `session` rules.
+
 ## 5. Debugger, break‑in, configurable break‑in
 
 **Break‑in sources**: pre‑boot — UEFI `RegisterKeyNotify` (default ctrl+alt+F12); after EBS —
@@ -343,7 +364,7 @@ paths), integers (dec/hex), booleans, string arrays, `#` comments. Unknown keys 
 
 | section | keys |
 |---|---|
-| `[boot]` | `default`, `timeout`, `tui` |
+| `[boot]` | `default`, `target_arch`, `target_file`, `timeout`, `tui` |
 | `[vmm]` | `backend` auto\|svm\|vmx\|off, `all_cpus`, `hide_hypervisor`, `vmware_backdoor`, `vmware_cpuid` |
 | `[debug]` | `hotkey`, `serial_escape`, `serial_port`, `serial_baud`, `log_level`, `log_sinks`, `break_on_*` (legacy, superseded by `[break]`), `gdbstub` |
 | `[introspect]` | `os`, `profile`, `symbol_cache` |

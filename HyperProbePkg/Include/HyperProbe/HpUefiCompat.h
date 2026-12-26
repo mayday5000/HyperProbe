@@ -249,6 +249,10 @@ typedef struct {
   VOID *UpdateCapsule, *QueryCapsuleCapabilities, *QueryVariableInfo;
 } EFI_RUNTIME_SERVICES;
 
+typedef VOID (EFIAPI *EFI_EVENT_NOTIFY) (EFI_EVENT Event, VOID *Context);
+#define EVT_SIGNAL_EXIT_BOOT_SERVICES 0x00000201U
+#define TPL_NOTIFY                    16U
+
 /* ---- Boot services ------------------------------------------------------ */
 typedef struct {
   EFI_TABLE_HEADER Hdr;
@@ -263,7 +267,9 @@ typedef struct {
 
   EFI_STATUS (EFIAPI *AllocatePool) (EFI_MEMORY_TYPE Type, UINTN Size, VOID **Buffer);
   EFI_STATUS (EFIAPI *FreePool) (VOID *Buffer);
-  VOID *CreateEvent, *SetTimer;
+  EFI_STATUS (EFIAPI *CreateEvent) (UINT32 Type, EFI_TPL NotifyTpl, EFI_EVENT_NOTIFY NotifyFunction,
+                                    VOID *NotifyContext, EFI_EVENT *Event);
+  VOID *SetTimer;
 
   EFI_STATUS (EFIAPI *WaitForEvent) (UINTN Count, EFI_EVENT *Events, UINTN *Index);
   VOID *SignalEvent, *CloseEvent, *CheckEvent;
@@ -396,10 +402,13 @@ struct _EFI_FILE_PROTOCOL {
   EFI_STATUS (EFIAPI *GetPosition) (EFI_FILE_PROTOCOL *This, UINT64 *Pos);
   EFI_STATUS (EFIAPI *SetPosition) (EFI_FILE_PROTOCOL *This, UINT64 Pos);
   EFI_STATUS (EFIAPI *GetInfo) (EFI_FILE_PROTOCOL *This, EFI_GUID *Type, UINTN *Size, VOID *Buffer);
-  VOID *SetInfo, *Flush;
+  EFI_STATUS (EFIAPI *SetInfo) (EFI_FILE_PROTOCOL *This, EFI_GUID *Type, UINTN Size, VOID *Buffer);
+  EFI_STATUS (EFIAPI *Flush) (EFI_FILE_PROTOCOL *This);
 };
-#define EFI_FILE_MODE_READ 0x0000000000000001ULL
-#define EFI_FILE_DIRECTORY 0x0000000000000010ULL
+#define EFI_FILE_MODE_READ   0x0000000000000001ULL
+#define EFI_FILE_MODE_WRITE  0x0000000000000002ULL
+#define EFI_FILE_MODE_CREATE 0x8000000000000000ULL
+#define EFI_FILE_DIRECTORY   0x0000000000000010ULL
 
 typedef struct {
   UINT64 Size;

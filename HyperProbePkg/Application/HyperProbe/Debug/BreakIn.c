@@ -24,8 +24,6 @@
 STATIC volatile BOOLEAN mPending;
 /**
  * @brief Hp Break In Pending.
- *
- * @return
  */
 BOOLEAN HpBreakInPending (VOID)
 {
@@ -34,7 +32,6 @@ BOOLEAN HpBreakInPending (VOID)
 
 /**
  * @brief Break in clear.
- *
  */
 VOID HpBreakInClear (VOID)
 {
@@ -44,10 +41,6 @@ VOID HpBreakInClear (VOID)
 /* ---- hotkey spec parsing --------------------------------------------------- */
 /**
  * @brief Hotkey parse.
- *
- * @param Spec
- * @param K
- * @return
  */
 BOOLEAN HpHotkeyParse (CONST CHAR8 *Spec, HP_HOTKEY *K)
 {
@@ -93,9 +86,6 @@ BOOLEAN HpHotkeyParse (CONST CHAR8 *Spec, HP_HOTKEY *K)
 /* ---- PS/2 scancode set 1 detector ------------------------------------------ */
 /**
  * @brief Ps2detector init.
- *
- * @param D
- * @param K
  */
 VOID HpPs2DetectorInit (HP_PS2_DETECTOR *D, CONST HP_HOTKEY *K)
 {
@@ -105,10 +95,6 @@ VOID HpPs2DetectorInit (HP_PS2_DETECTOR *D, CONST HP_HOTKEY *K)
 
 /**
  * @brief Ps2detector feed.
- *
- * @param D
- * @param Sc
- * @return
  */
 BOOLEAN HpPs2DetectorFeed (HP_PS2_DETECTOR *D, UINT8 Sc)
 {
@@ -145,9 +131,6 @@ BOOLEAN HpPs2DetectorFeed (HP_PS2_DETECTOR *D, UINT8 Sc)
 /* ---- serial escape detector ------------------------------------------------- */
 /**
  * @brief Serial detector init.
- *
- * @param D
- * @param Spec
  */
 VOID HpSerialDetectorInit (HP_SERIAL_DETECTOR *D, CONST CHAR8 *Spec)
 {
@@ -164,10 +147,6 @@ VOID HpSerialDetectorInit (HP_SERIAL_DETECTOR *D, CONST CHAR8 *Spec)
 }
 /**
  * @brief Hp Serial Detector Feed.
- *
- * @param D
- * @param C
- * @return
  */
 BOOLEAN HpSerialDetectorFeed (HP_SERIAL_DETECTOR *D, CHAR8 C)
 {
@@ -187,9 +166,6 @@ BOOLEAN HpSerialDetectorFeed (HP_SERIAL_DETECTOR *D, CHAR8 C)
 /* ---- phase 1: UEFI key notify ---------------------------------------------- */
 /**
  * @brief On hotkey.
- *
- * @param KeyData
- * @return
  */
 STATIC EFI_STATUS EFIAPI OnHotkey (EFI_KEY_DATA *KeyData)
 {
@@ -200,9 +176,6 @@ STATIC EFI_STATUS EFIAPI OnHotkey (EFI_KEY_DATA *KeyData)
 
 /**
  * @brief Break in install uefi hotkey.
- *
- * @param Cfg
- * @return
  */
 EFI_STATUS HpBreakInInstallUefiHotkey (IN CONST HP_CONFIG *Cfg)
 {
@@ -214,12 +187,6 @@ EFI_STATUS HpBreakInInstallUefiHotkey (IN CONST HP_CONFIG *Cfg)
   UINT32 i;
 
   if (!HpHotkeyParse (Cfg->Hotkey, &hk)) {
-/**
- * @brief HP WARN.
- *
- * @param '%s'\n"
- * @param Cfg->Hotkey
- */
     HP_WARN ("invalid hotkey '%s'\n", Cfg->Hotkey);
     return EFI_INVALID_PARAMETER;
   }
@@ -244,11 +211,6 @@ EFI_STATUS HpBreakInInstallUefiHotkey (IN CONST HP_CONFIG *Cfg)
     if (hk.Mods & HP_MOD_SHIFT) kd.KeyState.KeyShiftState |= EFI_LEFT_SHIFT_PRESSED;
     tx->RegisterKeyNotify (tx, &kd, OnHotkey, &h);
   }
-/**
- * @brief HP INFO.
- *
- * @param phase
- */
   HP_INFO ("hotkey %s armed (UEFI phase)\n", Cfg->Hotkey);
   return EFI_SUCCESS;
 }

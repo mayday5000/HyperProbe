@@ -1,8 +1,8 @@
 /** @file
   Platform.c - ring/stage bookkeeping, SMM protection audit (Ring -2) and
   CSME/PSP status (Ring -3). Reads are restricted to registers that exist on
-  the detected vendor; anything that could #GP without a safe-MSR handler is
-  left for the phase-3 "safe rdmsr" (host IDT with #GP fixup).
+  the detected vendor; unsafe MSRs are protected via HpSafeRdmsr (static
+  __hp_extable host IDT fix-up).
 
   SPDX-License-Identifier: MIT
   Author: Damian Andres Ulanowicz
@@ -18,11 +18,10 @@
 
 HP_PLATFORM_STATUS gHpPlatform;
 HP_RUNTIME_CTX gHpRt = {HpRingUefiApp, HpStageFirmwareShell, "Firmware GOP", TRUE, 1, 0, FALSE, 0, NULL, FALSE};
+HP_VTL_SESSION_CTX gHpVtlSession;
 
 /**
  * @brief Hp Ring Name.
- *
- * @param R
  */
 CONST CHAR8 *HpRingName (HP_RING_CTX R)
 {
@@ -35,8 +34,6 @@ CONST CHAR8 *HpRingName (HP_RING_CTX R)
 
 /**
  * @brief Hp Stage Name.
- *
- * @param S
  */
 CONST CHAR8 *HpStageName (HP_HV_STAGE S)
 {
@@ -91,8 +88,6 @@ UINT32 HpPciRead32(UINT8 Bus, UINT8 Dev, UINT8 Fn, UINT16 Off)
 
 /**
  * @brief Hp Csme State Name.
- *
- * @param H1
  */
 CONST CHAR8 *HpCsmeStateName (UINT32 H1)
 {
@@ -105,7 +100,6 @@ CONST CHAR8 *HpCsmeStateName (UINT32 H1)
 
 /**
  * @brief Probe Csme.
- *
  */
 STATIC VOID ProbeCsme (VOID)
 {
@@ -123,21 +117,21 @@ STATIC VOID ProbeCsme (VOID)
 
     for (i = 0; i < 6; i++) gHpPlatform.Hfsts[i] = HpPciRead32 (0, kHeciDevice, 0, Off[i]);
     gHpPlatform.ManufacturingMode = (gHpPlatform.Hfsts[0] >> 4) & 1;
-    HpStrCpyA (gHpPlatform.BootGuardPsb, sizeof (gHpPlatform.BootGuardPsb),
-               "Boot Guard: read ACM info MSR 0x13A (phase 4, safe rdmsr)");
+    {
+      UINT64 bg = 0;
+      if (HpSafeRdmsr (MSR_IA32_BOOT_GUARD_SACM, &bg)) {
+        HpSPrint (gHpPlatform.BootGuardPsb, sizeof (gHpPlatform.BootGuardPsb),
+                  "Boot Guard SACM=0x%lx (%s)", bg, (bg & 1ULL) ? "NEM/active" : "off");
+      } else {
+        HpStrCpyA (gHpPlatform.BootGuardPsb, sizeof (gHpPlatform.BootGuardPsb),
+                   "Boot Guard: MSR 0x13A #GP (absent/VM)");
+      }
+    }
     return;
   }
   /* AMD: PSP/CCP is an "encryption controller" (class 10h/80h) function on bus 0. */
   for (dev = 0; dev < 32; dev++)
     for (fn = 0; fn < 8; fn++) {
-/**
- * @brief Hp Pci Read32.
- *
- * @param 0
- * @param dev
- * @param fn
- * @param 0
- */
       UINT32 v = HpPciRead32 (0, dev, fn, 0), cls;
 
       if ((v & kPciVendorMask) != kPciVendorAmd) {
@@ -162,8 +156,6 @@ STATIC VOID ProbeCsme (VOID)
 
 /**
  * @brief Hp Platform Probe.
- *
- * @param Cpu
  */
 VOID HpPlatformProbe (IN CONST HP_CPU_INFO *Cpu)
 {
@@ -171,22 +163,32 @@ VOID HpPlatformProbe (IN CONST HP_CPU_INFO *Cpu)
 
   if (Cpu->Vendor == HpCpuIntel) {
     UINT32 a, b, c, d;
+    UINT64 val = 0;
 
-    gHpPlatform.SmiCount = HpRdmsr(kMsrSmiCount);
-    gHpPlatform.SmiCountValid = TRUE; /* MSR_SMI_COUNT (Nehalem+, QEMU emulates) */
+    if (HpSafeRdmsr (kMsrSmiCount, &val)) {
+      gHpPlatform.SmiCount      = val;
+      gHpPlatform.SmiCountValid = TRUE;
+    }
     HpCpuid (1, 0, &a, &b, &c, &d);
 
-    if ((d & HP_BIT (12)) && (HpRdmsr(kMsrMtrrCap) & HP_BIT (11))) { /* MTRR + IA32_MTRRCAP.SMRR */
-      /* SMRR MSRs are only readable from SMM on many parts (#GP or 0 outside): phase-3 safe rdmsr. */
-      gHpPlatform.SmrrValid = FALSE;
+    if ((d & HP_BIT (12)) && HpSafeRdmsr (kMsrMtrrCap, &val) && (val & HP_BIT (11))) {
+      UINT64 smrr_base = 0, smrr_mask = 0;
+      if (HpSafeRdmsr (MSR_IA32_SMRR_PHYSBASE, &smrr_base) &&
+          HpSafeRdmsr (MSR_IA32_SMRR_PHYSMASK, &smrr_mask) && (smrr_mask & HP_BIT (11))) {
+        gHpPlatform.SmrrBase  = smrr_base & 0xFFFFF000ULL;
+        gHpPlatform.SmrrMask  = smrr_mask & 0xFFFFF000ULL;
+        gHpPlatform.SmrrValid = TRUE;
+      }
     }
   } else if (Cpu->Vendor == HpCpuAmd) {
-    gHpPlatform.AmdSmmLock = (HpRdmsr(kMsrAmdHwcr) & 1) != 0; /* HWCR.SMMLOCK */
-
-    if (!Cpu->HypervisorPresent) {                            /* emulators may #GP these */
-      gHpPlatform.AmdSmmAddr = HpRdmsr(kMsrAmdSmmAddr);
-      gHpPlatform.AmdSmmMask = HpRdmsr(kMsrAmdSmmMask);
-      gHpPlatform.AmdSmmValid = TRUE;
+    UINT64 hwcr = 0, smm_addr = 0, smm_mask = 0;
+    if (HpSafeRdmsr (kMsrAmdHwcr, &hwcr)) {
+      gHpPlatform.AmdSmmLock = (hwcr & 1) != 0; /* HWCR.SMMLOCK */
+    }
+    if (HpSafeRdmsr (kMsrAmdSmmAddr, &smm_addr) && HpSafeRdmsr (kMsrAmdSmmMask, &smm_mask)) {
+      gHpPlatform.AmdSmmAddr  = smm_addr;
+      gHpPlatform.AmdSmmMask  = smm_mask;
+      gHpPlatform.AmdSmmValid = (smm_addr != 0);
     }
   }
 
@@ -196,7 +198,6 @@ VOID HpPlatformProbe (IN CONST HP_CPU_INFO *Cpu)
 
 /**
  * @brief Hp Platform Print.
- *
  */
 VOID HpPlatformPrint (VOID)
 {

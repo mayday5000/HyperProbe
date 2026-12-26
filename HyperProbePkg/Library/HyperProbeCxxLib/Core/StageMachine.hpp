@@ -60,13 +60,11 @@ enum class Stage : kstd::u8 {
  */
 constexpr bool can_transition (Stage from, Stage to) noexcept
 {
-  using enum Stage;
-
   if (from == to) return true;
-  if (to == BreakIn) return from >= VmmInit && from != Count;
-  if (from == BreakIn) return to >= VmmInit && to < BreakIn;
-  if (to == FirmwareShell) return from != BreakIn && from != Count;
-  return to > from && to < BreakIn;
+  if (to == Stage::BreakIn) return from >= Stage::VmmInit && from != Stage::Count;
+  if (from == Stage::BreakIn) return to >= Stage::VmmInit && to < Stage::BreakIn;
+  if (to == Stage::FirmwareShell) return from != Stage::BreakIn && from != Stage::Count;
+  return to > from && to < Stage::BreakIn;
 }
 
 static_assert (can_transition (Stage::VirtOn, Stage::GuestEarlyKernel));

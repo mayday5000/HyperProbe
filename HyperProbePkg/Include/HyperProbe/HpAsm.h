@@ -71,8 +71,25 @@ void HP_ASMCALL HpAsmSti (void);
 void HP_ASMCALL HpAsmXsave (void *Area, HP_U64 Mask);
 void HP_ASMCALL HpAsmXrstor (const void *Area, HP_U64 Mask);
 HP_U64 HP_ASMCALL HpAsmXgetbv (HP_U32 Index);
+void HP_ASMCALL HpAsmXsetbv (HP_U32 Index, HP_U64 Value);
 /** Reload CS (far return) and DS/ES/SS after loading a new GDT. */
 void HP_ASMCALL HpAsmReloadSegments (HP_U16 Cs, HP_U16 Ds);
+/** Fault-safe MSR and memory accessors wired to __hp_extable in HostCpu.cpp. */
+HP_U8 HP_ASMCALL HpAsmSafeRdmsr (HP_U32 Index, HP_U64 *OutVal);
+HP_U8 HP_ASMCALL HpAsmSafeWrmsr (HP_U32 Index, HP_U64 Val);
+HP_U8 HP_ASMCALL HpAsmSafeRead64 (HP_U64 Addr, HP_U64 *OutVal);
+HP_U8 HP_ASMCALL HpAsmSafeCopy (void *Dst, const void *Src, HP_U64 Len);
+/** Issue a hypercall instruction from guest context (VMCALL on Intel, VMMCALL on AMD). */
+HP_U64 HP_ASMCALL HpAsmVmcall (HP_U64 Fn, HP_U64 Arg1, HP_U64 Arg2);
+HP_U64 HP_ASMCALL HpAsmVmmcall (HP_U64 Fn, HP_U64 Arg1, HP_U64 Arg2);
+
+typedef struct {
+  HP_U64 FaultRip;
+  HP_U64 ResumeRip;
+} HP_EXTABLE_ENTRY;
+
+extern const HP_EXTABLE_ENTRY HpAsmExTableStart[];
+extern const HP_EXTABLE_ENTRY HpAsmExTableEnd[];
 
 /* ---- VmxAsm.nasm ------------------------------------------------------- */
 HP_U8 HP_ASMCALL HpAsmVmxOn (HP_U64 *VmxonPa); /**< enter VMX root (SDM 31.3 VMXON) */
@@ -97,6 +114,8 @@ void HpAsmVmxExitStub (void);
 /* ---- SvmAsm.nasm ------------------------------------------------------- */
 void HP_ASMCALL HpAsmClgi (void); /**< GIF := 0 (APM Vol.2 15.17) */
 void HP_ASMCALL HpAsmStgi (void); /**< GIF := 1 */
+void HP_ASMCALL HpAsmVmsave (HP_U64 VmcbPa);
+void HP_ASMCALL HpAsmVmload (HP_U64 VmcbPa);
 void HP_ASMCALL HpAsmInvlpga (HP_U64 Va, HP_U32 Asid);
 /**
   VMRUN loop for one vCPU. Never returns while the guest runs; on each
@@ -104,10 +123,16 @@ void HP_ASMCALL HpAsmInvlpga (HP_U64 Va, HP_U32 Asid);
   @pre EFER.SVME=1, VM_HSAVE_PA set, VMCBs 4 KiB aligned (APM 15.5.1).
 **/
 void HP_ASMCALL HpAsmSvmRunLoop (HP_U64 GuestVmcbPa, HP_U64 HostVmcbPa, void *Gprs);
+/**
+  Blue-pill SVM launch in place: seeds GuestVmcb RSP/RIP/RFLAGS, switches the
+  VMM host loop onto HostStackTop, and returns 0 *as the virtualized guest*.
+  Clean devirtualization restores guest state and clears EFER.SVME.
+**/
+HP_U8 HP_ASMCALL HpAsmSvmLaunchHere (HP_U64 GuestVmcbPa, HP_U64 HostVmcbPa, void *Gprs, HP_U64 HostStackTop);
 
 /* ---- ExceptionStubs.nasm / ApTrampoline.nasm --------------------------- */
 extern const HP_U64 HpAsmExceptionStubTable[32]; /**< host IDT entry points, vectors 0-31 */
-extern const HP_U8 HpApTrampolineStart[];        /**< AP real-mode blob (TODO phase 2) */
+extern const HP_U8 HpApTrampolineStart[];        /**< AP real-mode blob (gated) */
 extern const HP_U8 HpApTrampolineEnd[];
 extern HP_U8 HpApTrampolinePatch[];
 

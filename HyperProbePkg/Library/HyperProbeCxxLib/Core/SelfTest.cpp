@@ -31,8 +31,6 @@ struct Checker {
 
 /**
  * @brief Test kstd.
- *
- * @param c
  */
 void test_kstd (Checker &c) noexcept
 {
@@ -49,8 +47,6 @@ void test_kstd (Checker &c) noexcept
 
 /**
  * @brief Test stage machine.
- *
- * @param c
  */
 void test_stage_machine (Checker &c) noexcept
 {
@@ -66,8 +62,6 @@ void test_stage_machine (Checker &c) noexcept
 
 /**
  * @brief Test break rules.
- *
- * @param c
  */
 void test_break_rules (Checker &c) noexcept
 {
@@ -90,8 +84,6 @@ void test_break_rules (Checker &c) noexcept
 
 /**
  * @brief Test own image.
- *
- * @param c
  */
 void test_own_image (Checker &c) noexcept
 {

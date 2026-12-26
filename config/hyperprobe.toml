@@ -14,16 +14,22 @@
 # the host tooling only and are ignored by HyperProbe.efi.
 
 [boot]
-default = "x86-iso"            # name of a [target.*] section
-timeout = 5                    # seconds on the splash before booting default
-tui     = false                # true = always show the picker
+default     = "x86-iso"        # name of a [target.*] section (or omit when using target_file)
+target_arch = "x86_64"         # x86_64 | aarch64 | riscv64 | riscv32 | armv7 (editable in UI Boot/Settings)
+target_file = ''               # optional attached UEFI FS file, e.g. 'fs1:\EFI\BOOT\BOOTX64.EFI' (browse via f key)
+bios_image  = ''               # optional BIOS/OVMF .fd image (host path or 'fs0:\...\OVMF.fd'; editable via B / Settings)
+timeout     = 5                # seconds on the splash before booting default
+tui         = false            # true = always show the picker
 
 [vmm]
 backend         = "auto"       # auto | svm | vmx | off (off = launcher/inspector only)
-all_cpus        = true         # virtualise every CPU (phase 2: MP services)
-hide_hypervisor = false        # clear CPUID.1:ECX[31] and 0x4000000x leaves
+all_cpus        = true         # virtualise every CPU via EFI_MP_SERVICES_PROTOCOL
+hide_hypervisor = false        # hide CPUID.1:ECX[31], 0x4000000x leaves, and cloak host-private 4 KiB SLAT pages
 vmware_backdoor = false        # answer VMware port 0x5658 queries
 vmware_cpuid    = false        # report "VMwareVMware" in 0x40000000 (conflicts with Hyper-V enlightenments)
+vsm_mode        = "auto"       # auto | l0 (nested Hyper-V VTL tracking) | l1 (bare-metal dual-VTL) | off
+nested_virt     = false        # true: expose L0 nested VT-x (VMCS12/eVMCS) or AMD-V (VMCB12/eVMCB) to L1 hvix64/hvax64
+evmcs_mode      = "disable"    # disable (clear CPUID 0x4000000A) | parse (read Enlightened VMCS/VMCB GPA page)
 
 [debug]
 hotkey        = "ctrl+alt+f12" # global break-in (UEFI key notify -> PS/2 0x60 snoop after EBS)
@@ -35,8 +41,9 @@ log_sinks     = ["conout", "debugcon", "memring"]   # add "serial" on real HW wh
 break_on_exit_boot_services = false
 break_on_kernel_entry       = false
 break_on_first_syscall      = false   # LSTAR written + first SYSCALL = kernel fully up
-gdbstub       = "off"          # off | com2 | debugcon (phase 3: gdb remote to the guest)
+gdbstub       = "off"          # off | com2 | debugcon (freestanding GDB RSP guest stub)
 selftest      = false          # true: run HpSelfTest after READY, print PASS/FAIL, exit QEMU via isa-debug-exit 0xF4 (CI smoke)
+selftest_vmm  = false          # true: also run live VMM launch + CPUID/VMMCALL/VTL + clean devirt self test (--smoke-vmm)
 
 [introspect]
 os           = "auto"          # auto | linux | windows
@@ -62,12 +69,14 @@ menu_key        = "esc"        # held at startup -> force the UI
 crash_threshold = 3            # unfinished boots (NV counter) before forcing the UI
 theme           = "zensmu"
 
-[break]                        # automatic stop into the UI per privilege ring (DESIGN.md "Configurable break-in")
-ring3  = "off"                 # off | first-user-process | process:"name"
-ring0  = "kernel-entry"        # off | kernel-entry | start_kernel | symbol:"name" | first-exception
-ring_1 = "off"                 # off | vmm-launch | exit:"cpuid,msr,ept-violation"
-ring_2 = "sw-smi"              # off | sw-smi | smi:0xNN | smm-entry (QEMU only)
-ring_3 = "off"                 # off | me-psp-access
+[break]                        # automatic stop into the UI per privilege ring, VTL, or Windows Session #
+ring3   = "off"                # off | first-user-process | process:"name"
+ring0   = "kernel-entry"       # off | kernel-entry | start_kernel | symbol:"name" | first-exception
+ring_1  = "off"                # off | vmm-launch | exit:"cpuid,msr,ept-violation"
+ring_2  = "sw-smi"             # off | sw-smi | smi:0xNN | smm-entry (QEMU only)
+ring_3  = "off"                # off | me-psp-access
+vtl     = "off"                # off | vtl:0 | vtl:1 | vtl:any (Hyper-V VSM VTL transitions)
+session = "off"                # off | session:0 | session:1 | session:<N> | session:any (Windows Session Manager)
 
 [platform]                     # AMD SMU telemetry (ideas from ryzen_smu, see DESIGN.md section 10)
 smu        = "auto"            # auto: enable on known codenames (Strix Point first) when not nested | off
@@ -163,5 +172,7 @@ symbols   = "~/linux-on-litex-vexriscv/images/vmlinux"
 # ------------------------------------------------------- host tooling only
 [host]
 esp_size_mb = 512
+# Optional host firmware defaults (used automatically when the path exists on the host;
+# [boot].bios_image or CLI --bios / --ovmf-code take precedence over these defaults).
 ovmf_code   = "/usr/share/OVMF/OVMF_CODE_4M.secboot.fd"
 ovmf_vars   = "/usr/share/OVMF/OVMF_VARS_4M.ms.fd"

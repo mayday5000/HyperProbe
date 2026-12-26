@@ -23,37 +23,42 @@
 /* -------------------------------------------------------------------------- */
 /* Constants                                                                  */
 /* -------------------------------------------------------------------------- */
-#define HP_LOAD_OPTIONS_CHARS     600u
+enum {
+    HP_LOAD_OPTIONS_CHARS    = 600u,
+    HP_KERNEL_CMDLINE_CHARS  = 700u,
+    HP_DEVICE_PATH_NODE_MIN  = 4u,
+    HP_DEVICE_PATH_MAX_BYTES = 4096u
+};
 
-/** @brief Capacity of the ASCII command-line buffer built for an EFI stub. */
-#define HP_KERNEL_CMDLINE_CHARS   700u
-
-/** @brief Default EFI boot loader path inside an El Torito image. */
-#define HP_DEFAULT_EFI_LOADER     L"\\EFI\\BOOT\\BOOTX64.EFI"
-
-/** @brief Minimum length of a well-formed device-path node. */
-#define HP_DEVICE_PATH_NODE_MIN   4u
+STATIC CONST CHAR16 kDefaultEfiLoader[] = L"\\EFI\\BOOT\\BOOTX64.EFI";
 
 /* -------------------------------------------------------------------------- */
 /* Device-path helpers                                                        */
 /* -------------------------------------------------------------------------- */
 STATIC UINTN DevicePathLength(CONST EFI_DEVICE_PATH_PROTOCOL *devicePath)
 {
-    CONST UINT8 *cursor = (CONST UINT8 *)devicePath;
+    CONST UINT8 *start  = (CONST UINT8 *)devicePath;
+    CONST UINT8 *cursor = start;
 
-    while (!(cursor[0] == END_DEVICE_PATH_TYPE &&
+    if (devicePath == NULL) {
+        return 0;
+    }
+
+    while ((UINTN)(cursor - start) + HP_DEVICE_PATH_NODE_MIN <= HP_DEVICE_PATH_MAX_BYTES &&
+           !(cursor[0] == END_DEVICE_PATH_TYPE &&
              cursor[1] == END_ENTIRE_DEVICE_PATH_SUBTYPE)) {
         UINTN nodeLength = cursor[2] | (cursor[3] << 8);
 
-        /* Guard against a corrupt node that would loop forever. */
-        if (nodeLength < HP_DEVICE_PATH_NODE_MIN) {
+        /* Guard against a corrupt node that would loop forever or overrun max length. */
+        if (nodeLength < HP_DEVICE_PATH_NODE_MIN ||
+            (UINTN)(cursor - start) + nodeLength > HP_DEVICE_PATH_MAX_BYTES) {
             break;
         }
 
         cursor += nodeLength;
     }
 
-    return (UINTN)(cursor - (CONST UINT8 *)devicePath);
+    return (UINTN)(cursor - start);
 }
 
 /* -------------------------------------------------------------------------- */
@@ -61,11 +66,6 @@ STATIC UINTN DevicePathLength(CONST EFI_DEVICE_PATH_PROTOCOL *devicePath)
 /* -------------------------------------------------------------------------- */
 /**
  * @brief Start efi image.
- *
- * @param volume
- * @param path
- * @param cmdline
- * @return
  */
 STATIC EFI_STATUS StartEfiImage(EFI_HANDLE volume,
                                   CONST CHAR16 *path,
@@ -143,11 +143,6 @@ STATIC EFI_STATUS StartEfiImage(EFI_HANDLE volume,
 /* -------------------------------------------------------------------------- */
 /**
  * @brief Start iso.
- *
- * @param volume
- * @param path
- * @param loader
- * @return
  */
 STATIC EFI_STATUS StartIso(EFI_HANDLE volume,
                              CONST CHAR16 *path,
@@ -166,7 +161,7 @@ STATIC EFI_STATUS StartIso(EFI_HANDLE volume,
     EFI_STATUS status;
     CONST CHAR16 *loaderPath;
 
-    status = gHpBS->LocateProtocol(&gHpRamDiskProtocolGuid, NULL, (VOID **)&ramDisk);
+    status = gHpBS->LocateProtocol(&gHpRamDiskGuid, NULL, (VOID **)&ramDisk);
 
     if (EFI_ERROR(status)) {
         HP_ERR("firmware has no EFI_RAM_DISK_PROTOCOL (RamDiskDxe); cannot mount ISO\n");
@@ -188,6 +183,7 @@ STATIC EFI_STATUS StartIso(EFI_HANDLE volume,
 
     if (EFI_ERROR(status)) {
         HP_ERR("RamDisk Register failed: %lx\n", status);
+        HpFreePages(data, HP_PAGES(size + 1));
         return status;
     }
 
@@ -212,11 +208,15 @@ STATIC EFI_STATUS StartIso(EFI_HANDLE volume,
                                        &handles);
 
     if (EFI_ERROR(status)) {
+        if (ramDisk->Unregister != NULL && ramDiskPath != NULL) {
+            ramDisk->Unregister(ramDiskPath);
+        }
+        HpFreePages(data, HP_PAGES(size + 1));
         return status;
     }
 
     status = EFI_NOT_FOUND;
-    loaderPath = (loader[0] != L'\0') ? loader : HP_DEFAULT_EFI_LOADER;
+    loaderPath = (loader != NULL && loader[0] != L'\0') ? loader : kDefaultEfiLoader;
 
     for (i = 0; i < handleCount; i++) {
         EFI_DEVICE_PATH_PROTOCOL *handlePath = NULL;
@@ -239,6 +239,10 @@ STATIC EFI_STATUS StartIso(EFI_HANDLE volume,
 
     if (status == EFI_NOT_FOUND) {
         HP_ERR("no EFI-bootable El Torito image found inside %ls\n", path);
+        if (ramDisk->Unregister != NULL && ramDiskPath != NULL) {
+            ramDisk->Unregister(ramDiskPath);
+        }
+        HpFreePages(data, HP_PAGES(size + 1));
     }
 
     return status;
@@ -249,12 +253,6 @@ STATIC EFI_STATUS StartIso(EFI_HANDLE volume,
 /* -------------------------------------------------------------------------- */
 /**
  * @brief Boot target.
- *
- * @param Volume
- * @param Path
- * @param OPTIONAL
- * @param Cfg
- * @return
  */
 EFI_STATUS HpBootTarget(IN EFI_HANDLE Volume,
                         IN CONST CHAR16 *Path,
@@ -283,6 +281,10 @@ EFI_STATUS HpBootTarget(IN EFI_HANDLE Volume,
         /* EFI stub: initrd=\path is resolved by the stub on the kernel volume. */
         CHAR8 cmdline[HP_KERNEL_CMDLINE_CHARS];
         CHAR8 initrd[HP_PATH_MAX];
+
+        if (T == NULL) {
+            return EFI_INVALID_PARAMETER;
+        }
 
         HpWideToAscii(initrd, sizeof(initrd), T->Initrd);
         HpSPrint(cmdline,

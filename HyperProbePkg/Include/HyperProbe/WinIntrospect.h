@@ -31,6 +31,7 @@ typedef struct {
   /* From PDB (profile): */
   UINT64 PsLoadedModuleList, PsActiveProcessHead;
   UINT32 EprocActiveLinks, EprocPid, EprocToken, EprocImageName;
+  UINT32 EprocDtb, EprocSession, MmSessionIdOffset;
 } HP_NT_CTX;
 
 /**
@@ -58,5 +59,23 @@ EFI_STATUS HpNtReadKuser (HP_MEM_ACCESSOR *M, UINT64 Cr3, CONST HP_PAGING_MODE *
 **/
 EFI_STATUS HpNtFindKernelBase (HP_MEM_ACCESSOR *M, UINT64 Cr3, CONST HP_PAGING_MODE *Mode, UINT64 AddrInside,
                                HP_NT_CTX *Nt);
+
+/**
+  Walk PsActiveProcessHead circular list (cycle-guarded) and print PID/ImageFileName/Token.
+**/
+EFI_STATUS HpNtListProcesses (HP_MEM_ACCESSOR *M, UINT64 Cr3, CONST HP_PAGING_MODE *Mode,
+                              CONST HP_NT_CTX *Nt, UINTN MaxProcs);
+
+/**
+  Zero-PDB current process & SessionId resolution via KPCR (GS_BASE at CPL 0):
+    KPCR + 0x188 (CurrentThread) -> KTHREAD.ApcState.Process (+0xB8 / +0x220)
+    -> EPROCESS.DirectoryTableBase (+0x28), UniqueProcessId (+0x440),
+       ImageFileName (+0x5A8), Session (+0x558) -> _MM_SESSION_SPACE.SessionId (+0x08).
+  Automatically registers the PCID-masked CR3 -> SessionId in HyperProbe's O(1) hash map.
+**/
+EFI_STATUS HpNtResolveCurrentSession (HP_MEM_ACCESSOR *M, UINT64 Cr3, CONST HP_PAGING_MODE *Mode,
+                                      UINT64 GsBase, OUT UINT64 *OutDtb OPTIONAL,
+                                      OUT UINT32 *OutSessionId OPTIONAL, OUT UINT64 *OutPid OPTIONAL,
+                                      OUT CHAR8 *OutName16 OPTIONAL);
 
 #endif

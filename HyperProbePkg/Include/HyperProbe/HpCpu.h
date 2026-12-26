@@ -51,6 +51,16 @@ static __inline UINT8 HpIn8 (UINT16 P)
   return IoRead8 (P);
 }
 
+static __inline VOID HpOut16 (UINT16 P, UINT16 V)
+{
+  IoWrite16 (P, V);
+}
+
+static __inline UINT16 HpIn16 (UINT16 P)
+{
+  return IoRead16 (P);
+}
+
 static __inline VOID HpOut32 (UINT16 P, UINT32 V)
 {
   IoWrite32 (P, V);
@@ -145,6 +155,19 @@ static inline UINT8 HpIn8 (UINT16 P)
   return v;
 }
 
+static inline VOID HpOut16 (UINT16 P, UINT16 V)
+{
+  __asm__ __volatile__ ("outw %0, %1" : : "a"(V), "Nd"(P));
+}
+
+static inline UINT16 HpIn16 (UINT16 P)
+{
+  UINT16 v;
+
+  __asm__ __volatile__ ("inw %1, %0" : "=a"(v) : "Nd"(P));
+  return v;
+}
+
 static inline VOID HpOut32 (UINT16 P, UINT32 V)
 {
   __asm__ __volatile__ ("outl %0, %1" : : "a"(V), "Nd"(P));
@@ -164,30 +187,38 @@ static inline VOID HpPause (VOID)
 }
 #endif
 
-/* Architectural MSRs used by HyperProbe. */
-#define MSR_IA32_TSC                 0x00000010  /* Time-Stamp Counter */
-#define MSR_IA32_APIC_BASE           0x0000001B  /* APIC base */
-#define MSR_IA32_FEATURE_CONTROL     0x0000003A
-#define MSR_IA32_MTRRCAP             0x000000FE  /* MTRR capabilities */
-#define MSR_IA32_SYSENTER_CS         0x00000174
-#define MSR_IA32_SYSENTER_ESP        0x00000175
-#define MSR_IA32_SYSENTER_EIP        0x00000176
-#define MSR_IA32_PAT                 0x00000277  /* Page Attribute Table */
-#define MSR_IA32_MTRR_DEF_TYPE       0x000002FF  /* MTRR default type */
-#define MSR_IA32_VMX_BASIC           0x00000480
-#define MSR_IA32_VMX_PROCBASED_CTLS2 0x0000048B
-#define MSR_IA32_VMX_EPT_VPID_CAP    0x0000048C
-#define MSR_IA32_VMX_FIRST           0x00000480  /* first VMX capability MSR */
-#define MSR_IA32_VMX_LAST            0x00000491  /* last VMX capability MSR */
-#define MSR_IA32_EFER                0xC0000080
-#define MSR_IA32_STAR                0xC0000081
-#define MSR_IA32_LSTAR               0xC0000082
-#define MSR_IA32_FMASK               0xC0000084
-#define MSR_IA32_FS_BASE             0xC0000100
-#define MSR_IA32_GS_BASE             0xC0000101
-#define MSR_IA32_KERNEL_GS_BASE      0xC0000102
-#define MSR_AMD_VM_CR                0xC0010114
-#define MSR_AMD_VM_HSAVE_PA          0xC0010117
+/* Architectural MSRs. Plain addresses are an enum; bit masks stay macros. */
+enum {
+  MSR_IA32_TSC = 0x00000010,
+  MSR_IA32_APIC_BASE = 0x0000001B,
+  MSR_IA32_SMI_COUNT = 0x00000034,
+  MSR_IA32_FEATURE_CONTROL = 0x0000003A,
+  MSR_IA32_MTRRCAP = 0x000000FE,
+  MSR_IA32_BOOT_GUARD_SACM = 0x0000013A,
+  MSR_IA32_SYSENTER_CS = 0x00000174,
+  MSR_IA32_SYSENTER_ESP = 0x00000175,
+  MSR_IA32_SYSENTER_EIP = 0x00000176,
+  MSR_IA32_SMRR_PHYSBASE = 0x000001F2,
+  MSR_IA32_SMRR_PHYSMASK = 0x000001F3,
+  MSR_IA32_PAT = 0x00000277,
+  MSR_IA32_MTRR_DEF_TYPE = 0x000002FF,
+  MSR_IA32_VMX_BASIC = 0x00000480,
+  MSR_IA32_VMX_PROCBASED_CTLS2 = 0x0000048B,
+  MSR_IA32_VMX_EPT_VPID_CAP = 0x0000048C,
+  MSR_IA32_VMX_FIRST = 0x00000480,
+  MSR_IA32_VMX_LAST = 0x00000491,
+  MSR_IA32_EFER = 0xC0000080,
+  MSR_IA32_STAR = 0xC0000081,
+  MSR_IA32_LSTAR = 0xC0000082,
+  MSR_IA32_FMASK = 0xC0000084,
+  MSR_IA32_FS_BASE = 0xC0000100,
+  MSR_IA32_GS_BASE = 0xC0000101,
+  MSR_IA32_KERNEL_GS_BASE = 0xC0000102,
+  MSR_AMD_VM_CR = 0xC0010114,
+  MSR_AMD_VM_HSAVE_PA = 0xC0010117
+};
+
+/* Control-register and EFER bit masks. These use HP_BIT so they stay macros. */
 
 #define CR0_WP    HP_BIT (16)
 #define CR0_PG    HP_BIT (31)
@@ -214,13 +245,18 @@ typedef struct {
   BOOLEAN HypervisorPresent;  /* CPUID.1:ECX[31] - running nested?      */
   CHAR8 HypervisorVendor[13]; /* CPUID.40000000h signature               */
   /* Intel VT-x */
-  BOOLEAN VmxSupported, VmxLockedOff, VmxEpt, VmxUnrestricted, VmxVpid;
+  BOOLEAN VmxSupported, VmxLockedOff, VmxEpt, VmxEpt1G, VmxUnrestricted, VmxVpid;
   /* AMD SVM */
   BOOLEAN SvmSupported, SvmDisabledByBios, SvmNpt, SvmNrips, SvmDecodeAssists, SvmVgif, SvmAvic;
   /* Misc */
   BOOLEAN La57, Smep, Smap, Cet, Pku, Nx;
   UINT32 PhysAddrBits, LinAddrBits;
 } HP_CPU_INFO;
+
+/** Fault-safe MSR and memory accessors (implemented in HostCpu.cpp via __hp_extable). */
+BOOLEAN HpSafeRdmsr (UINT32 Index, UINT64 *OutVal);
+BOOLEAN HpSafeWrmsr (UINT32 Index, UINT64 Val);
+BOOLEAN HpSafeCopy (VOID *Dst, CONST VOID *Src, UINTN Len);
 
 /**
   Probe vendor, family/model, VMX/SVM support and lock bits, paging features (CPUID, IA32_FEATURE_CONTROL, VM_CR).

@@ -15,6 +15,7 @@
   SPDX-License-Identifier: MIT
   Author: Damian Andres Ulanowicz
 **/
+#include <HyperProbe/Parsers.h>
 #include <HyperProbe/Ui.h>
 #include <HyperProbe/Vmm.h>
 
@@ -22,14 +23,14 @@
 /* BootPolicy                                                                 */
 /* -------------------------------------------------------------------------- */
 
+STATIC CONST CHAR16 kBootCountVar[] = L"HyperProbeBootCount";
 
-#define HP_BOOTCOUNT_VAR L"HyperProbeBootCount"
-#define VAR_NV_BS_RT     (0x1 | 0x2 | 0x4)
+enum {
+  VAR_NV_BS_RT = (0x1 | 0x2 | 0x4)
+};
 
 /**
  * @brief Hp Ui Why Name.
- *
- * @param W
  */
 CONST CHAR8 *HpUiWhyName (HP_UI_WHY W)
 {
@@ -49,15 +50,14 @@ CONST CHAR8 *HpUiWhyName (HP_UI_WHY W)
 
 /**
  * @brief Hp Boot Counter Get.
- *
- * @return
  */
 UINT32 HpBootCounterGet (VOID)
 {
   UINT32 v = 0;
   UINTN sz = sizeof (v);
 
-  if (EFI_ERROR (gHpRT->GetVariable (HP_BOOTCOUNT_VAR, &gHpHyperProbeVarGuid, NULL, &sz, &v))) return 0;
+  if (!gHpRT || !gHpRT->GetVariable) return 0;
+  if (EFI_ERROR (gHpRT->GetVariable ((CHAR16 *)kBootCountVar, &gHpHyperProbeVarGuid, NULL, &sz, &v))) return 0;
   return v;
 }
 /* Written only when a target is launched (bounded NV-flash wear). The guest  *
@@ -66,31 +66,28 @@ UINT32 HpBootCounterGet (VOID)
  *   HyperProbeBootCount-42530002-6a1d-4f3b-9e27-51c08b3d7410 (see docs/UI.md). */
 /**
  * @brief Boot counter begin.
- *
  */
 VOID HpBootCounterBegin (VOID)
 {
   UINT32 v = HpBootCounterGet () + 1;
 
-  gHpRT->SetVariable (HP_BOOTCOUNT_VAR, &gHpHyperProbeVarGuid, VAR_NV_BS_RT, sizeof (v), &v);
+  if (!gHpRT || !gHpRT->SetVariable) return;
+  gHpRT->SetVariable ((CHAR16 *)kBootCountVar, &gHpHyperProbeVarGuid, VAR_NV_BS_RT, sizeof (v), &v);
 }
 
 /**
  * @brief Boot counter clear.
- *
  */
 VOID HpBootCounterClear (VOID)
 {
   UINT32 v = 0;
 
-  if (HpBootCounterGet ()) gHpRT->SetVariable (HP_BOOTCOUNT_VAR, &gHpHyperProbeVarGuid, VAR_NV_BS_RT, sizeof (v), &v);
+  if (!gHpRT || !gHpRT->SetVariable) return;
+  if (HpBootCounterGet ()) gHpRT->SetVariable ((CHAR16 *)kBootCountVar, &gHpHyperProbeVarGuid, VAR_NV_BS_RT, sizeof (v), &v);
 }
 
 /**
  * @brief Menu Key Held.
- *
- * @param Spec
- * @return
  */
 STATIC BOOLEAN MenuKeyHeld (CONST CHAR8 *Spec)
 {
@@ -99,7 +96,7 @@ STATIC BOOLEAN MenuKeyHeld (CONST CHAR8 *Spec)
 
   UINT16 want = 0x0C; /* F2 */
 
-  if (!HpStrICmpA (Spec, "off")) return FALSE;
+  if (!gHpST || !gHpST->ConIn || !gHpBS || !HpStrICmpA (Spec, "off")) return FALSE;
   if (!HpStrICmpA (Spec, "esc"))
     want = 0x17;
   else if (!HpStrICmpA (Spec, "f12"))
@@ -121,11 +118,6 @@ STATIC BOOLEAN MenuKeyHeld (CONST CHAR8 *Spec)
 
 /**
  * @brief Hp Boot Validate Target.
- *
- * @param T
- * @param Why
- * @param WhySize
- * @return
  */
 HP_UI_WHY HpBootValidateTarget (HP_TARGET *T, CHAR8 *Why, UINTN WhySize)
 {
@@ -167,20 +159,19 @@ HP_UI_WHY HpBootValidateTarget (HP_TARGET *T, CHAR8 *Why, UINTN WhySize)
     return HpUiWhyTargetInvalid;
   }
 
-  if (T->Kind == HpKindEfi && n >= 0x200) {
-    UINT8 sb = 0;
-    UINTN sz = 1;
-    UINT32 lfanew = *(UINT32 *)(head + 0x3C);
+  if (T->Kind == HpKindEfi && n >= 0x40) {
+    HP_PE_INFO pe;
+    UINT8      sb = 0;
+    UINTN      sz = 1;
 
-    gHpRT->GetVariable (L"SecureBoot", &gHpGlobalVariableGuid, NULL, &sz, &sb);
+    if (gHpRT && gHpRT->GetVariable) {
+      gHpRT->GetVariable (L"SecureBoot", &gHpGlobalVariableGuid, NULL, &sz, &sb);
+    }
 
-    if (sb == 1 && lfanew + 24 + 112 + 4 * 8 + 8 <= n) {
-      UINT32 *certDir = (UINT32 *)(head + lfanew + 24 + 112 + 4 * 8); /* PE32+ data dir 4 */
-
-      if (certDir[0] == 0 || certDir[1] == 0) {
-        HpSPrint (Why, WhySize, "Secure Boot is on but %ls is unsigned", path);
-        return HpUiWhySecureBoot;
-      }
+    /* Bounds-checked PE/COFF inspection avoids any 32-bit lfanew overflow. */
+    if (sb == 1 && HpPeInspect (head, n, &pe) && !pe.Signed) {
+      HpSPrint (Why, WhySize, "Secure Boot is on but %ls is unsigned", path);
+      return HpUiWhySecureBoot;
     }
   }
 

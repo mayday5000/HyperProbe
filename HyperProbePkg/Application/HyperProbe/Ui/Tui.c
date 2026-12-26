@@ -20,15 +20,19 @@
 #define HP_TUI_ATTR_DIM           EFI_TEXT_ATTR(EFI_BLUE, EFI_BLACK)
 #define HP_TUI_ATTR_HOT           EFI_TEXT_ATTR(EFI_YELLOW, EFI_BLACK)
 
-#define HP_TUI_MAX_ENTRIES        256u
-#define HP_TUI_NAME_CHARS         128u
-#define HP_TUI_VISIBLE_ROWS       18u
-#define HP_TUI_KEY_POLL_US        10000u    /* 10 ms between polls */
-#define HP_TUI_SPLASH_TICK_US     100000u   /* 100 ms splash tick */
-#define HP_TUI_TICKS_PER_SECOND   10u
-#define HP_TUI_LINE_CHARS         160u
-#define HP_TUI_ESC_BYTE           0x1Bu
-#define HP_TUI_DEL_BYTE           0x7Fu
+enum {
+  HP_TUI_MAX_ENTRIES = 256,
+  HP_TUI_NAME_CHARS = 128,
+  HP_TUI_VISIBLE_ROWS = 18,
+  HP_TUI_KEY_POLL_US = 10000,
+  HP_TUI_SPLASH_TICK_US = 100000,
+  HP_TUI_TICKS_PER_SECOND = 10,
+  HP_TUI_LINE_CHARS = 160,
+  HP_TUI_ESC_BYTE = 0x1B,
+  HP_TUI_DEL_BYTE = 0x7F,
+  HP_ASCII_PRINTABLE_MIN = 0x20,
+  HP_ASCII_PRINTABLE_MAX = 0x7F
+};
 
 /* -------------------------------------------------------------------------- */
 /* Console helpers                                                            */
@@ -127,12 +131,6 @@ UINTN HpReadLine(CHAR8 *buffer, UINTN size, CONST CHAR8 *prompt)
 /* -------------------------------------------------------------------------- */
 /**
  * @brief Tui splash.
- *
- * @param Cpu
- * @param Cfg
- * @param TimeoutSec
- * @param Interrupted
- * @return
  */
 EFI_STATUS HpTuiSplash(IN CONST HP_CPU_INFO *Cpu,
                        IN CONST HP_CONFIG *Cfg,
@@ -302,14 +300,20 @@ STATIC UINTN TuiListDirectory(EFI_HANDLE volume,
  */
 STATIC VOID TuiDrawHeader(CONST CHAR16 *where)
 {
-    gHpST->ConOut->ClearScreen(gHpST->ConOut);
+    /* Home cursor instead of calling ClearScreen on every keypress so there is
+       neither full-screen flashing nor endless downward scrolling. */
+    if (gHpST != NULL && gHpST->ConOut != NULL) {
+        gHpST->ConOut->SetCursorPosition(gHpST->ConOut, 0, 0);
+    }
+
     TuiSetAttribute(HP_TUI_ATTR_TITLE);
-    HpPrint(" HyperProbe %s - select a target (.iso / .efi / .toml)                          \n",
+    HpPrint(" HyperProbe %s - select a target (.iso / .efi / .toml)                        \n",
             HP_VERSION_STR);
 
     TuiSetAttribute(HP_TUI_ATTR_NORMAL);
-    HpPrint(" %ls\n", where);
-    HpPrint(" Up/Down move  Enter open/boot  Backspace up  C console  Esc back/exit\n\n");
+    HpPrint(" %-76ls\n", where);
+    HpPrint(" Up/Down move  Enter open/boot  Backspace up  C console  Esc back/exit       \n");
+    HpPrint("                                                                              \n");
 }
 
 /**
@@ -317,23 +321,21 @@ STATIC VOID TuiDrawHeader(CONST CHAR16 *where)
  *
  * @param dir  Path buffer (modified in place).
  */
-STATIC VOID TuiGoUp(CHAR16 *dir)
+/**
+ * @brief Drop the last path component of a UEFI path.
+ *
+ * A path of "\\" or a single character is left as the root.
+ *
+ * @param dir  Path buffer, modified in place.
+ */
+STATIC VOID TuiGoUp (CHAR16 *dir)
 {
-    UINTN length = HpStrLenW(dir);
+  UINTN length = HpStrLenW (dir);
 
-    if (length <= 1) {
-        return;
-    }
+  if (length <= 1) return;
 
-    while (length > 1 && dir[length - 1] != L'\\') {
-        length--;
-    }
-
-    dir[(length > 1) ? (length - 1) : 1] = L'\0';
-
-    if (length == 1) {
-        dir[1] = L'\0';
-    }
+  while (length > 1 && dir[length - 1] != L'\\') length--;
+  dir[length > 1 ? length - 1 : 1] = L'\0';
 }
 
 /**
@@ -393,7 +395,10 @@ EFI_STATUS HpTuiPickTarget(OUT EFI_HANDLE *Volume,
             TuiSetAttribute(HP_TUI_ATTR_NORMAL);
 
             if (volumeCount == 0) {
-                HpPrint("  no file systems found\n");
+                HpPrint("  no file systems found                                                       \n");
+            }
+            for (i = volumeCount ? volumeCount : 1; i < HP_TUI_VISIBLE_ROWS; i++) {
+                HpPrint("                                                                              \n");
             }
 
             TuiWaitKey(&key);
@@ -427,8 +432,11 @@ EFI_STATUS HpTuiPickTarget(OUT EFI_HANDLE *Volume,
             selection = 0;
 
             for (;;) {
-                HpStrCpyW(where, HP_ARRAY_SIZE(where), L"Browsing ");
-                HpStrCpyW(where + 9, HP_ARRAY_SIZE(where) - 9, currentDir);
+                {
+                  UINTN prefix = HpStrLenW (L"Browsing ");
+                  HpStrCpyW (where, HP_ARRAY_SIZE (where), L"Browsing ");
+                  HpStrCpyW (where + prefix, HP_ARRAY_SIZE (where) - prefix, currentDir);
+                }
                 TuiDrawHeader(where);
 
                 if (selection < top) {
@@ -461,10 +469,13 @@ EFI_STATUS HpTuiPickTarget(OUT EFI_HANDLE *Volume,
                                  (UINT32)(entries[i].Size >> 10));
                     }
 
-                    HpPrint("%-70s\n", line);
+                    HpPrint("%-78s\n", line);
                 }
 
                 TuiSetAttribute(HP_TUI_ATTR_NORMAL);
+                for (i = (entryCount > top ? entryCount - top : 0); i < HP_TUI_VISIBLE_ROWS; i++) {
+                    HpPrint("                                                                              \n");
+                }
                 TuiWaitKey(&key);
 
                 if (key.ScanCode == SCAN_UP && selection > 0) {
@@ -553,7 +564,7 @@ EFI_STATUS HpTuiPickTarget(OUT EFI_HANDLE *Volume,
                             HpConfigDefaults(config);
                             HpConfigParse((CONST CHAR8 *)data, dataSize, config);
                             HpStrCpyW(config->SourcePath, HP_PATH_MAX, Path);
-                            HpFree(data);
+                            HpFreePages(data, HP_PAGES(dataSize + 1));
                         }
 
                         gHpST->ConOut->ClearScreen(gHpST->ConOut);

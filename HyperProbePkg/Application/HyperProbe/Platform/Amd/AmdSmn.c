@@ -56,12 +56,6 @@ UINTN gHpSmnTraceHead;
 /* -------------------------------------------------------------------------- */
 /**
  * @brief Pci write32.
- *
- * @param bus
- * @param device
- * @param function
- * @param offset
- * @param value
  */
 STATIC VOID PciWrite32(UINT8 bus, UINT8 device, UINT8 function, UINT16 offset, UINT32 value)
 {
@@ -80,10 +74,6 @@ STATIC VOID PciWrite32(UINT8 bus, UINT8 device, UINT8 function, UINT16 offset, U
 /* -------------------------------------------------------------------------- */
 /**
  * @brief Amd smn read.
- *
- * @param address
- * @param value
- * @return
  */
 EFI_STATUS HpAmdSmnRead(UINT32 address, UINT32 *value)
 {
@@ -127,11 +117,6 @@ EFI_STATUS HpAmdSmnWrite(UINT32 address, UINT32 value)
 /* -------------------------------------------------------------------------- */
 /**
  * @brief Record a guest access to an SMN index/data pair.
- *
- * @param vcpu
- * @param pciAddr
- * @param value
- * @param isWrite
  */
 VOID HpAmdSmnTrapRecord(UINT8 vcpu, UINT32 pciAddr, UINT32 value, BOOLEAN isWrite)
 {

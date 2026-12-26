@@ -92,6 +92,7 @@ UINTN HpLogRingCopy (CHAR8 *Out, UINTN Size);
   Context: any (UEFI app or VMX root/SVM host); no firmware calls.
 **/
 VOID HpSerialPutc (CHAR8 C);
+VOID HpSerialEnsureInit (UINT16 Port);
 
 /**
   Non-blocking read of one byte from the UART.
@@ -134,8 +135,14 @@ typedef enum {
 } HP_TARGET_KIND;
 typedef enum { HpVmmOff = 0, HpVmmAuto, HpVmmVmx, HpVmmSvm } HP_VMM_BACKEND;
 
-#define HP_PATH_MAX    260
-#define HP_MAX_TARGETS 16
+enum {
+  HP_COM1_PORT            = 0x3F8,
+  HP_SERIAL_BAUD_DEFAULT  = 115200,
+  HP_PATH_MAX             = 260,
+  HP_MAX_TARGETS          = 16,
+  HP_MAX_VOLUMES          = 32,
+  HP_QEMU_DEBUG_EXIT_PORT = 0xF4
+};
 
 typedef struct {
   CHAR8 Name[32]; /* from [target.<name>]               */
@@ -160,6 +167,12 @@ typedef struct {
   CHAR16 SourcePath[HP_PATH_MAX];
   /* [boot] */
   CHAR8 DefaultTarget[32];
+  CHAR8 TargetArch[16];           /* x86_64 | aarch64 | riscv64 | riscv32 | armv7 */
+  CHAR16 TargetFile[HP_PATH_MAX]; /* direct attached UEFI FS file: fsN:\path\to\file */
+  CHAR16 BiosImage[HP_PATH_MAX];  /* explicit [boot].bios_image override: fsN:\path.fd or host path */
+  CHAR16 HostOvmfCode[HP_PATH_MAX]; /* [host].ovmf_code preserved across saves (distinct from BiosImage) */
+  CHAR16 BiosVars[HP_PATH_MAX];   /* [host].ovmf_vars preserved across saves */
+  UINT32 HostEspSizeMb;           /* [host].esp_size_mb preserved across saves */
   UINT32 TimeoutSec;
 
   BOOLEAN ShowTui; /* always show the picker            */
@@ -171,10 +184,14 @@ typedef struct {
   BOOLEAN HideHypervisor;
   BOOLEAN VmwareBackdoor;
   BOOLEAN VmwareCpuidLeaves;
+  CHAR8 VsmMode[16];      /* "auto" | "l0" | "l1" | "off"       */
+  BOOLEAN NestedVirt;     /* expose VMX/SVM to L1 Hyper-V (hvix64/hvax64) */
+  CHAR8 EvmcsMode[16];    /* "disable" | "parse" (CPUID 0x4000000A eVMCS/eVMCB) */
   /* [debug] */
   CHAR8 Hotkey[32];       /* "ctrl+alt+f12"                    */
   CHAR8 SerialEscape[16]; /* "^]^]"                            */
   BOOLEAN SelfTest;       /* [debug].selftest: run HpSelfTest after READY, exit QEMU via isa-debug-exit */
+  BOOLEAN SelfTestVmm;    /* [debug].selftest_vmm: live VMM launch + CPUID/VMMCALL + devirt smoke */
   UINT16 SerialPort;
   UINT32 SerialBaud;
   UINT64 LogSinks;
@@ -185,7 +202,9 @@ typedef struct {
 
   CHAR8 GdbStub[16]; /* "off" | "com2" | "debugcon"       */
   /* [introspect] */
-  CHAR16 Profile[HP_PATH_MAX]; /* offsets JSON generated from BTF   */
+  CHAR8 IntrospectOs[16];          /* auto | linux | windows            */
+  CHAR16 Profile[HP_PATH_MAX];     /* offsets JSON generated from BTF   */
+  CHAR16 SymbolCache[HP_PATH_MAX]; /* offline MS-symbol-server cache    */
   /* [secureboot] */
   BOOLEAN SbAudit;
   BOOLEAN SbTcgLog;
@@ -207,6 +226,8 @@ typedef struct {
   CHAR8 BreakRingM1[64]; /* off | vmm-launch | exit:"cpuid,msr,ept-violation"  */
   CHAR8 BreakRingM2[64]; /* off | sw-smi | smi:0xNN | smm-entry (QEMU only)    */
   CHAR8 BreakRingM3[64]; /* off | me-psp-access                                */
+  CHAR8 BreakVtl[32];    /* off | vtl:0 | vtl:1 | vtl:any                      */
+  CHAR8 BreakSession[32];/* off | session:0 | session:1 | session:<N> | session:any */
   /* [platform] - AMD SMU telemetry (Platform/Amd) */
   CHAR8 PlatSmu[8];      /* auto (bare metal, known codename) | off        */
   BOOLEAN PlatSmuWrites; /* allow write-type SMU messages via dry-run/apply */
@@ -280,11 +301,16 @@ EFI_STATUS HpConfigLoad (IN OUT HP_CONFIG *Cfg, IN CONST CHAR16 *ExplicitPath OP
   Context: UEFI app, boot services available.
 **/
 VOID HpConfigPrint (IN CONST HP_CONFIG *Cfg);
+/** Serialize @p Cfg into a valid hyperprobe.toml buffer; returns bytes written. */
+UINTN HpConfigSerialize (IN CONST HP_CONFIG *Cfg, OUT CHAR8 *Buf, IN UINTN Cap);
+/** Persist @p Cfg to an attached UEFI filesystem path via HpWriteFile. */
+EFI_STATUS HpConfigSave (IN CONST HP_CONFIG *Cfg, IN EFI_HANDLE Volume, IN CONST CHAR16 *Path);
+/** Clear [boot].target_file and remove any synthesized "attached" target entry. */
+VOID HpConfigClearTargetFile (IN OUT HP_CONFIG *Cfg);
 
 /* ------------------------------------------------------------------------ */
 /* Files & volumes (Core/FileUtil.c)                                        */
 /* ------------------------------------------------------------------------ */
-#define HP_MAX_VOLUMES 32
 typedef struct {
   EFI_HANDLE Handle;
   EFI_SIMPLE_FILE_SYSTEM_PROTOCOL *Fs;
@@ -292,6 +318,13 @@ typedef struct {
   UINT64 SizeBytes;
   BOOLEAN IsBootVolume;
 } HP_VOLUME;
+
+/**
+  Connect all UEFI device controllers so secondary attached disks/USB FAT
+  volumes expose EFI_SIMPLE_FILE_SYSTEM_PROTOCOL (fs1:, fs2:, ...).
+  Context: UEFI app, boot services available.
+**/
+VOID HpConnectAllControllers (VOID);
 
 /**
   Enumerate Simple File System volumes.
@@ -315,18 +348,56 @@ UINTN HpEnumerateVolumes (OUT HP_VOLUME *Vols, IN UINTN Max);
 EFI_STATUS HpGetBootVolume (OUT EFI_HANDLE *Device, OUT CHAR16 *ImageDir, IN UINTN DirChars);
 
 /**
-  Read a whole file into newly allocated pool memory.
+  Read a whole file into newly allocated page-aligned memory.
 
   @param Volume     volume handle
   @param Path       absolute path on the volume
-  @param Data       receives the buffer (free with HpFree/FreePool)
+  @param Data       receives the buffer (free with HpFreePages(Data, HP_PAGES(Size + 1)))
   @param Size       receives the size in bytes
-  @param Type       pool type for the allocation
+  @param Type       memory type for AllocatePages
   @return EFI_SUCCESS or the file/allocation error
   Context: UEFI app, boot services available.
 **/
 EFI_STATUS HpReadFile (IN EFI_HANDLE Volume, IN CONST CHAR16 *Path, OUT VOID **Data, OUT UINTN *Size,
                        IN EFI_MEMORY_TYPE Type);
+
+/**
+  Write a buffer to a file on a volume, creating or replacing it.
+
+  @param Volume     volume handle
+  @param Path       absolute path on the volume
+  @param Data       bytes to write
+  @param Size       number of bytes
+  @return EFI_SUCCESS or the file error
+  Context: UEFI app, boot services available.
+**/
+EFI_STATUS HpWriteFile (IN EFI_HANDLE Volume, IN CONST CHAR16 *Path, IN CONST VOID *Data, IN UINTN Size);
+
+/**
+  Export one NVRAM variable to a file. Reads with GetVariable, writes with HpWriteFile.
+
+  @param Name    variable name
+  @param Guid    vendor GUID
+  @param Volume  destination volume
+  @param Path    absolute path on the volume
+  @return EFI_SUCCESS or the read or write error
+**/
+EFI_STATUS HpSbExportVariable(IN CONST CHAR16 *Name, IN EFI_GUID *Guid,
+                              IN EFI_HANDLE Volume, IN CONST CHAR16 *Path);
+
+/**
+  Update one authenticated key store. Rejects a blob shorter than the
+  authentication header instead of writing it.
+
+  @param Name    variable name
+  @param Guid    vendor GUID
+  @param Attr    attributes including the authenticated-write bit
+  @param Data    authenticated payload
+  @param Size    payload size
+  @return EFI_SUCCESS, EFI_SECURITY_VIOLATION, or the SetVariable status
+**/
+EFI_STATUS HpSbUpdateVariable(IN CONST CHAR16 *Name, IN EFI_GUID *Guid, IN UINT32 Attr,
+                              IN CONST VOID *Data, IN UINTN Size);
 
 /**
   Resolve "fsN:\\path", "\\path" (boot volume) or a relative path to a volume + absolute path.
@@ -432,7 +503,14 @@ VOID HpSecureBootAudit (BOOLEAN Verbose);
 /* ------------------------------------------------------------------------ */
 /* Debug console (Debug/DebugConsole.c) and break-in (Debug/BreakIn.c)       */
 /* ------------------------------------------------------------------------ */
-typedef enum { HpConsoleContinue = 0, HpConsoleBoot, HpConsoleExitToShell, HpConsoleResume } HP_CONSOLE_RESULT;
+typedef enum {
+  HpConsoleContinue = 0,
+  HpConsoleBoot,
+  HpConsoleExitToShell,
+  HpConsoleResume,
+  HpConsoleSingleStep,
+  HpConsoleDevirt
+} HP_CONSOLE_RESULT;
 
 /**
   Run the interactive debug console (inspection commands) until the user leaves it.
@@ -484,7 +562,7 @@ extern HP_GLOBAL gBs;
 **/
 UINTN HpSelfTest (VOID);
 
-/** QEMU isa-debug-exit port (-device isa-debug-exit,iobase=0xf4): QEMU exits with (value << 1) | 1. */
-#define HP_QEMU_DEBUG_EXIT_PORT 0xF4
+/* QEMU isa-debug-exit port (-device isa-debug-exit,iobase=0xf4): QEMU exits with (value << 1) | 1.
+   Defined in the enum above as HP_QEMU_DEBUG_EXIT_PORT. */
 
 #endif /* HYPERPROBE_H_ */

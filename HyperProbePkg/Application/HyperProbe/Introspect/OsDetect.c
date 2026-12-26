@@ -17,11 +17,14 @@ CONST CHAR8 *HpOsStageName (HP_BOOT_STAGE S)
 
 /* Heuristic only; refined later with symbol ranges (e.g. RIP in _text.._etext). */
 /* Canonical high-half sign-extension check (bits 63:47 all 1). */
-#define HP_CANONICAL_HIGH_SHIFT   47u
-#define HP_CANONICAL_HIGH_ONES    0x1FFFFu
-#define HP_EFER_LMA_BIT           10u
-#define HP_4G_BOUNDARY            0x100000000ULL
-#define HP_CPL_USER               3u
+enum {
+  HP_CANONICAL_HIGH_SHIFT = 47u,
+  HP_CANONICAL_HIGH_ONES  = 0x1FFFFu,
+  HP_EFER_LMA_BIT         = 10u,
+  HP_CPL_USER             = 3u
+};
+
+STATIC CONST UINT64 kHp4GBoundary = 0x100000000ULL;
 
 /**
  * @brief Classify the guest boot stage from control-register heuristics.
@@ -48,7 +51,7 @@ HP_BOOT_STAGE HpOsDetectStage(CONST HP_GUEST_STATE *S)
     if (paging && longMode && highRip) {
         return highLstar ? HpStageKernel : HpStageEarlyKernel;
     }
-    if (paging && longMode && S->Rip < HP_4G_BOUNDARY) {
+    if (paging && longMode && S->Rip < kHp4GBoundary) {
         /* Identity-mapped low RIP: UEFI or a boot loader. */
         return S->Lstar ? HpStageEarlyKernel : HpStageFirmware;
     }
@@ -57,12 +60,6 @@ HP_BOOT_STAGE HpOsDetectStage(CONST HP_GUEST_STATE *S)
 
 /**
  * @brief Find.
- *
- * @param Buf
- * @param Len
- * @param Pat
- * @param Off
- * @return
  */
 STATIC BOOLEAN Find (CONST UINT8 *Buf, UINTN Len, CONST CHAR8 *Pat, UINTN *Off)
 {
@@ -79,11 +76,6 @@ STATIC BOOLEAN Find (CONST UINT8 *Buf, UINTN Len, CONST CHAR8 *Pat, UINTN *Off)
 
 /**
  * @brief Hp Os Detect Scan.
- *
- * @param M
- * @param PaLo
- * @param PaHi
- * @param I
  */
 VOID HpOsDetectScan (HP_MEM_ACCESSOR *M, UINT64 PaLo, UINT64 PaHi, OUT HP_OS_INFO *I)
 {
@@ -138,8 +130,6 @@ VOID HpOsDetectScan (HP_MEM_ACCESSOR *M, UINT64 PaLo, UINT64 PaHi, OUT HP_OS_INF
 
 /**
  * @brief Hp Os Info Print.
- *
- * @param I
  */
 VOID HpOsInfoPrint (CONST HP_OS_INFO *I)
 {

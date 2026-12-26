@@ -26,11 +26,15 @@
     With -Gdb: freeze the CPU until gdb continues (-S).
 .PARAMETER Guest
     Extra file to place on the ESP (e.g. a kernel or ISO to chain-load).
+.PARAMETER Config
+    Path to hyperprobe.toml (default: config\hyperprobe.toml). Controls ESP config and [boot].bios_image / [host].ovmf_code.
+.PARAMETER Bios
+    Override OVMF/BIOS firmware .fd image passed to QEMU (overrides hyperprobe.toml).
 
 .EXAMPLE
     .\scripts\run-qemu.ps1 -Smoke
 .EXAMPLE
-    .\scripts\run-qemu.ps1 smm -Gdb -Wait
+    .\scripts\run-qemu.ps1 smm -Gdb -Wait -Bios C:\ovmf\OVMF_CODE.fd
 #>
 [CmdletBinding()]
 param(
@@ -38,7 +42,9 @@ param(
     [switch]$Smoke,
     [switch]$Gdb,
     [switch]$Wait,
-    [string]$Guest = ""
+    [string]$Guest = "",
+    [string]$Config = "",
+    [string]$Bios = ""
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
@@ -65,15 +71,18 @@ $py = if (Get-Command py -ErrorAction SilentlyContinue) { "py" } else { "python"
 
 Push-Location (Join-Path $Root "tools")
 try {
+    $cfgPath = if ($Config) { $Config } else { Join-Path $Root "config\hyperprobe.toml" }
     $esp = Join-Path $Run "esp.img"
     $espArgs = @("-m", "hyperprobe_tools", "esp", "--efi", $Efi,
-        "--config", (Join-Path $Root "config\hyperprobe.toml"), "--out", $esp)
+        "--config", $cfgPath, "--out", $esp)
     if ($Smoke) { $espArgs += "--selftest" }
     if ($Guest) { $espArgs += @("--guest", $Guest) }
     & $py @espArgs
     if ($LASTEXITCODE -ne 0) { throw "ESP build failed ($LASTEXITCODE)" }
 
-    $q = @("-m", "hyperprobe_tools", "qemu", "--esp", $esp, "--workdir", $Run, "--accel", "tcg", "--cpu-vendor", "amd")
+    $q = @("-m", "hyperprobe_tools", "qemu", "--esp", $esp, "--config", $cfgPath,
+           "--workdir", $Run, "--accel", "tcg", "--cpu-vendor", "amd")
+    if ($Bios)  { $q += @("--bios", $Bios) }
     switch ($Variant) {
         "smm"        { $q += @("--smm", "--smm-ram-file", (Join-Path $Run "guestram.bin"), "--qmp", "4444") }
         "secureboot" { $q += @("--secure-boot", "--qmp", "4444") }

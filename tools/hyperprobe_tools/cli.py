@@ -31,14 +31,14 @@ def _efi(path: Optional[str]) -> str:
     die("HyperProbe.efi not found - build it (make / scripts/build.sh) or pass --efi")
 
 
-def _selftest_config(cfg: str) -> str:
-    """Copy `cfg` with ``[debug] selftest = true`` so HyperProbe runs HpSelfTest and
-    leaves QEMU through isa-debug-exit (used by CI smoke tests)."""
+def _selftest_config(cfg: str, vmm: bool = False) -> str:
+    """Copy `cfg` with ``[debug] selftest = true`` (and optionally ``selftest_vmm = true``)
+    so HyperProbe runs self tests and leaves QEMU through isa-debug-exit (CI smoke tests)."""
+    import re
     import tempfile
 
     with open(cfg, encoding="utf-8") as f:
         text = f.read()
-    import re
 
     if re.search(r"(?m)^\s*selftest\s*=", text):
         text = re.sub(r"(?m)^(\s*selftest\s*=\s*)\S+", r"\1true", text, count=1)
@@ -46,6 +46,11 @@ def _selftest_config(cfg: str) -> str:
         text = text.replace("[debug]", "[debug]\nselftest = true", 1)
     else:
         text += "\n[debug]\nselftest = true\n"
+    if vmm:
+        if re.search(r"(?m)^\s*selftest_vmm\s*=", text):
+            text = re.sub(r"(?m)^(\s*selftest_vmm\s*=\s*)\S+", r"\1true", text, count=1)
+        else:
+            text = text.replace("[debug]", "[debug]\nselftest_vmm = true", 1)
     fd, path = tempfile.mkstemp(prefix="hyperprobe-selftest-", suffix=".toml")
     with os.fdopen(fd, "w", encoding="utf-8") as f:
         f.write(text)
@@ -69,8 +74,8 @@ def _tree(a) -> fatimg.FatTree:
             log("config warning: " + w)
         if errs:
             die("config errors:\n  " + "\n  ".join(errs))
-        if getattr(a, "selftest", False):
-            cfg = _selftest_config(cfg)
+        if getattr(a, "selftest", False) or getattr(a, "selftest_vmm", False):
+            cfg = _selftest_config(cfg, vmm=getattr(a, "selftest_vmm", False))
         t.add("/EFI/HyperProbe/hyperprobe.toml", cfg)
     for p in a.profile or []:
         t.add("/EFI/HyperProbe/profiles/" + os.path.basename(p), p)
@@ -232,11 +237,12 @@ def cmd_vmx(a) -> int:
 def _qemu_opts(a) -> dict:
     return dict(
         qemu=a.qemu,
+        config=getattr(a, "config", None),
         accel=a.accel,
         cpu_vendor=a.cpu_vendor,
         cpu=a.cpu,
         secure_boot=a.secure_boot,
-        ovmf_code=a.ovmf_code,
+        ovmf_code=a.ovmf_code or getattr(a, "bios", None),
         ovmf_vars=a.ovmf_vars,
         esp=a.esp,
         esp_dir=a.esp_dir,
@@ -337,6 +343,11 @@ def _media_args(p):
         action="store_true",
         help="set [debug] selftest = true in the ESP copy of the config (CI smoke tests)",
     )
+    p.add_argument(
+        "--selftest-vmm",
+        action="store_true",
+        help="set [debug] selftest_vmm = true (live VMM launch + CPUID/VMMCALL + devirt smoke)",
+    )
     p.add_argument("--guest", action="append", help="guest .iso/.efi/bzImage copied to \\images\\")
     p.add_argument("--profile", action="append", help="profile JSON copied to \\EFI\\HyperProbe\\profiles\\")
     p.add_argument("--keys", help="dir with .auth/.esl/.cer copied to \\EFI\\HyperProbe\\keys\\")
@@ -429,10 +440,12 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("qemu", help="run (or smoke-test) HyperProbe under QEMU/OVMF")
     p.add_argument("--qemu")
+    p.add_argument("--config", help="hyperprobe.toml (reads [boot].bios_image and [host].ovmf_code/ovmf_vars)")
     p.add_argument("--accel", default="auto", choices=["auto", "kvm", "tcg", "whpx"])
     p.add_argument("--cpu-vendor", default="amd", choices=["amd", "intel"])
     p.add_argument("--cpu")
     p.add_argument("--secure-boot", action="store_true")
+    p.add_argument("--bios", help="BIOS/OVMF firmware image override (alias for --ovmf-code)")
     p.add_argument("--ovmf-code")
     p.add_argument("--ovmf-vars")
     p.add_argument("--esp")

@@ -193,11 +193,11 @@ STATIC CONST PmTableSize kPmTableSizes[] = {
 /* Codename from CPUID                                                        */
 /* -------------------------------------------------------------------------- */
 /**
- * @brief Codename from cpuid.
+ * @brief Map AMD CPUID family/model numbers to a known Ryzen/EPYC codename.
  *
- * @param family
- * @param (family
- * @return
+ * @param family  CPUID effective family.
+ * @param model   CPUID effective model.
+ * @return Matching HP_AMD_CODENAME, or HpAmdUnknown.
  */
 STATIC HP_AMD_CODENAME CodenameFromCpuid(UINT32 family, UINT32 model)
 {
@@ -231,10 +231,10 @@ STATIC HP_AMD_CODENAME CodenameFromCpuid(UINT32 family, UINT32 model)
 /**
  * @brief Run one bounded SMU mailbox transaction.
  *
- * @param mailbox
- * @param message
- * @param args[kMailboxArgCount]
- * @return
+ * @param mailbox  MMIO/SMN addresses of the SMU command/response/argument registers.
+ * @param message  SMU message opcode.
+ * @param args     In/out array of kMailboxArgCount 32-bit arguments.
+ * @return EFI_SUCCESS on SMU OK response, or an error status.
  */
 STATIC EFI_STATUS RunMailbox(CONST HP_SMU_MAILBOX *mailbox, UINT8 message, UINT32 args[kMailboxArgCount])
 {
@@ -319,8 +319,6 @@ EFI_STATUS HpAmdSmuQuery(UINT8 message, IN OUT UINT32 args[kMailboxArgCount], BO
 /* -------------------------------------------------------------------------- */
 /**
  * @brief Detect the AMD codename and query the SMU if safe.
- *
- * @param cpu
  */
 VOID HpAmdDetect(IN CONST HP_CPU_INFO *cpu)
 {
@@ -419,8 +417,6 @@ VOID HpAmdDetect(IN CONST HP_CPU_INFO *cpu)
 /* -------------------------------------------------------------------------- */
 /**
  * @brief Amd pm table refresh.
- *
- * @return
  */
 EFI_STATUS HpAmdPmTableRefresh(VOID)
 {
@@ -442,7 +438,8 @@ EFI_STATUS HpAmdPmTableRefresh(VOID)
  */
 BOOLEAN HpAmdPmTableFloat(UINT32 offset, UINT32 *bits)
 {
-    if (gHpAmd.PmBase == 0 || offset + kPmFloatBytes > gHpAmd.PmSize) {
+    if (gHpAmd.PmBase == 0 || bits == NULL ||
+        offset > gHpAmd.PmSize || (gHpAmd.PmSize - offset) < kPmFloatBytes) {
         return FALSE;
     }
     /* Identity-mapped pre-boot; host map in Ring -1. */

@@ -1,0 +1,22 @@
+# Intel SMRAM / SMM / SMI lab.
+# Boots under QEMU/OVMF. The SMRAM analyzer (M) lists save-state, smrr, and smi.
+# Edit a field and press F5 Play to apply it and see the effect.
+[boot]
+default = "intel-smram"
+timeout = 3
+tui = true
+
+[vmm]
+backend = "vmx"
+
+[target.intel-smram]
+kind = "efi"
+path = "\\EFI\\BOOT\\BOOTX64.EFI"
+
+[debug]
+break_on_kernel_entry = false
+log_level = "info"
+log_sinks = ["conout", "serial"]
+
+[break]
+ring_2 = "smm-entry"

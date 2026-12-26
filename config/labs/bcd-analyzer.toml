@@ -1,0 +1,12 @@
+# BCD analyzer lab. C shows and edits nointegritychecks and testsigning.
+[boot]
+default = "bcd-analyzer"
+timeout = 3
+tui = true
+
+[target.bcd-analyzer]
+kind = "efi"
+path = "\\EFI\\BOOT\\BOOTX64.EFI"
+
+[secureboot]
+audit = true

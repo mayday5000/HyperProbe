@@ -82,8 +82,15 @@ struct Vcpu {
   HP_GUEST_STATE cached{}; ///< lazily read guest state
   bool cached_valid = false;
   bool in_debugger = false;
+  bool devirt_requested = false;
+  bool single_stepping = false;
+  bool boot_ok_seen = false;
+  bool pending_ext_intr = false;
+  bool in_l2_guest = false;
   u64 exit_count[HP_EXIT_MAX]{};
 };
+
+inline constexpr kstd::usize kMaxCpus = 64;
 
 /**
  * @brief The contract every architecture backend fulfils (checked at compile time).

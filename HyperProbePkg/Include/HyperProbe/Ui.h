@@ -31,8 +31,11 @@
 #include "HyperProbe.h"
 #include "UiTheme.h"
 
-#define HP_UI_MAX_COLS 240
-#define HP_UI_MAX_ROWS 90
+enum {
+  HP_UI_MAX_COLS = 240,
+  HP_UI_MAX_ROWS = 90,
+  HP_UI_HISTORY  = 120
+};
 
 typedef struct {
   CHAR16 Cp;
@@ -40,17 +43,23 @@ typedef struct {
 } HP_UI_CELL;
 
 /* Keys: UEFI scan codes are the lingua franca for every input path. */
-#define HP_KEY_UP    0x01
-#define HP_KEY_DOWN  0x02
-#define HP_KEY_RIGHT 0x03
-#define HP_KEY_LEFT  0x04
-#define HP_KEY_HOME  0x05
-#define HP_KEY_END   0x06
-#define HP_KEY_PGUP  0x09
-#define HP_KEY_PGDN  0x0A
-#define HP_KEY_F1    0x0B
-#define HP_KEY_F10   0x14
-#define HP_KEY_ESC   0x17
+enum {
+  HP_KEY_UP = 0x01,
+  HP_KEY_DOWN = 0x02,
+  HP_KEY_RIGHT = 0x03,
+  HP_KEY_LEFT = 0x04,
+  HP_KEY_HOME = 0x05,
+  HP_KEY_END = 0x06,
+  HP_KEY_PGUP = 0x09,
+  HP_KEY_PGDN = 0x0A,
+  HP_KEY_F1 = 0x0B,
+  HP_KEY_F4 = 0x0E,
+  HP_KEY_F5 = 0x0F,
+  HP_KEY_F6 = 0x10,
+  HP_KEY_F10 = 0x14,
+  HP_KEY_F12 = 0x16,
+  HP_KEY_ESC = 0x17
+};
 typedef struct {
   UINT16 Scan;
   CHAR16 Ch;
@@ -67,7 +76,9 @@ struct _BS_UI_BACKEND {
   BOOLEAN NeedsBootServices;
 
   EFI_STATUS (*Init) (HP_UI_BACKEND *Self, UINTN *Cols, UINTN *Rows);
+  VOID (*BeginFrame) (HP_UI_BACKEND *Self);
   VOID (*Draw) (HP_UI_BACKEND *Self, UINTN X, UINTN Y, CONST HP_UI_CELL *C);
+  VOID (*DrawRun) (HP_UI_BACKEND *Self, UINTN X, UINTN Y, CONST HP_UI_CELL *Cells, UINTN Count);
   VOID (*Flush) (HP_UI_BACKEND *Self);
   BOOLEAN (*PollKey) (HP_UI_BACKEND *Self, HP_UI_KEY *K);
   VOID (*Leave) (HP_UI_BACKEND *Self); /* restore screen / modes */
@@ -108,6 +119,7 @@ typedef enum {
   HpTabBreakpoints,
   HpTabSettings,
   HpTabLog,
+  HpTabSecureBoot,
   HpTabCount
 } HP_UI_TAB;
 
@@ -196,6 +208,9 @@ UINTN HpUiText (UINTN X, UINTN Y, UINTN MaxW, UINT8 Fg, UINT8 Bg, UINT8 Attr, CO
   Context: any (UEFI app or VMX root/SVM host); no firmware calls.
 **/
 VOID HpUiPutCp (UINTN X, UINTN Y, CHAR16 Cp, UINT8 Fg, UINT8 Bg, UINT8 Attr);
+VOID HpUiSaveRegion (UINTN X, UINTN Y, UINTN W, UINTN H);
+VOID HpUiRestoreRegion (VOID);
+VOID HpUiAttachTestBackends (HP_UI_BACKEND *Primary, HP_UI_BACKEND *Mirror, UINTN Cols, UINTN Rows);
 
 /**
   Fill a rectangle with a background colour.
@@ -221,6 +236,7 @@ VOID HpUiFill (UINTN X, UINTN Y, UINTN W, UINTN H, UINT8 Bg);
   Context: any (UEFI app or VMX root/SVM host); no firmware calls.
 **/
 VOID HpUiPanel (UINTN X, UINTN Y, UINTN W, UINTN H, CONST CHAR8 *Title, UINT8 Accent);
+VOID HpUiPanelBg (UINTN X, UINTN Y, UINTN W, UINTN H, CONST CHAR8 *Title, UINT8 Accent, UINT8 Bg);
 
 /**
   Draw a coloured badge (e.g. "SB ON").
@@ -274,20 +290,28 @@ VOID HpUiGauge (UINTN X, UINTN Y, UINTN W, UINT64 Value, UINT64 Max, UINT8 Fg);
 VOID HpUiSparkline (UINTN X, UINTN Y, UINTN W, CONST UINT32 *Samples, UINTN N, UINT32 Max, UINT8 Fg);
 
 /**
-  Rows used by the header (ring context, stage strip, BS/SB/VT/vCPU/OS/exits).
+  Rows used by the header (banner, tab bar, full ring legend + stage strip, breadcrumb, divider).
   @return rows
   Context: any (UEFI app or VMX root/SVM host); no firmware calls.
 **/
 UINTN HpUiHeaderRows (VOID);
 
 /**
-  Draw the header and tab bar.
+  Display name for a tab index.
+  @param Tab        tab enum
+  @return static string
+**/
+CONST CHAR8 *HpUiTabName (HP_UI_TAB Tab);
+
+/**
+  Draw the header, tab bar, full -3..3 ring legend, and breadcrumb.
 
   @param Active     active tab
   @param Reason     break/entry reason (may be NULL)
+  @param SubTitle   optional active popup/panel breadcrumb (may be NULL)
   Context: any (UEFI app or VMX root/SVM host); no firmware calls.
 **/
-VOID HpUiDrawHeader (HP_UI_TAB Active, CONST CHAR8 *Reason);
+VOID HpUiDrawHeader (HP_UI_TAB Active, CONST CHAR8 *Reason, CONST CHAR8 *SubTitle);
 
 /**
   Draw the keycap footer.
@@ -382,7 +406,6 @@ VOID HpBootCounterBegin (VOID);
 VOID HpBootCounterClear (VOID);
 
 /* ---- telemetry strip (VMM fills it in phase 2) ---------------------------- */
-#define HP_UI_HISTORY 120
 typedef struct {
   BOOLEAN VmmActive;
   UINT64 ExitsPerSec, TotalExits, GuestRip;
@@ -395,6 +418,11 @@ typedef struct {
 extern HP_UI_TELEMETRY gHpUiTelemetry;
 
 extern BOOLEAN gHpUiActive; /* Log.c: suppress ConOut sink */
+
+/* ---- live attached UEFI filesystem browser enumerator (Ui/UiFs.c) -------- */
+BOOLEAN HpUiFsResolveVolume (UINTN VolIdx, EFI_HANDLE *OutHandle);
+VOID    HpUiFsShowVolumes (VOID);
+VOID    HpUiFsShowDir (UINTN VolIdx, CONST CHAR8 *DirPathA);
 
 /* ---- screens (Ui/UiScreens.c) --------------------------------------------- */
 typedef enum { HpUiResultBoot = 0, HpUiResultShell, HpUiResultConsole, HpUiResultContinue } HP_UI_RESULT;

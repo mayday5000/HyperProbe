@@ -1,0 +1,22 @@
+# Windows kernel debug lab.
+# Boot a Windows ISO you supply, then use the NT structure window (n)
+# once the guest is in the kernel. Serial is captured by run-lab.sh.
+[boot]
+default = "windows-kernel"
+timeout = 5
+tui = true
+
+[vmm]
+backend = "auto"
+
+[target.windows-kernel]
+kind = "iso"
+path = "_out/labs/windows.iso"
+
+[debug]
+break_on_kernel_entry = true
+log_level = "info"
+log_sinks = ["conout", "serial"]
+
+[introspect]
+# NT structures are inspected from the UI once KUSER_SHARED_DATA is readable.

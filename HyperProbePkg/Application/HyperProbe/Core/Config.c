@@ -21,9 +21,6 @@ CONST CHAR8 *HpTargetKindName (HP_TARGET_KIND K)
 
 /**
  * @brief Kind from str.
- *
- * @param S
- * @return
  */
 STATIC HP_TARGET_KIND KindFromStr (CONST CHAR8 *S)
 {
@@ -38,17 +35,19 @@ STATIC HP_TARGET_KIND KindFromStr (CONST CHAR8 *S)
 
 /**
  * @brief Config defaults.
- *
- * @param C
  */
 VOID HpConfigDefaults (OUT HP_CONFIG *C)
 {
   HpMemSet (C, 0, sizeof (*C));
+  HpStrCpyA (C->TargetArch, sizeof (C->TargetArch), "x86_64");
   C->TimeoutSec = 5;
   C->Backend = HpVmmAuto;
   C->AllCpus = TRUE;
   C->VmwareCpuidLeaves = FALSE;
   C->VmwareBackdoor = FALSE;
+  HpStrCpyA (C->VsmMode, sizeof (C->VsmMode), "auto");
+  C->NestedVirt = FALSE;
+  HpStrCpyA (C->EvmcsMode, sizeof (C->EvmcsMode), "disable");
 
   HpStrCpyA (C->Hotkey, sizeof (C->Hotkey), "ctrl+alt+f12");
   HpStrCpyA (C->SerialEscape, sizeof (C->SerialEscape), "^]^]");
@@ -59,6 +58,7 @@ VOID HpConfigDefaults (OUT HP_CONFIG *C)
   C->BreakOnExitBootServices = FALSE;
 
   HpStrCpyA (C->GdbStub, sizeof (C->GdbStub), "off");
+  HpStrCpyA (C->IntrospectOs, sizeof (C->IntrospectOs), "auto");
   C->SbAudit = TRUE;
   C->SbTcgLog = TRUE;
   C->SbWatchVars = TRUE;
@@ -70,6 +70,8 @@ VOID HpConfigDefaults (OUT HP_CONFIG *C)
   HpStrCpyA (C->BreakRingM1, sizeof (C->BreakRingM1), "off");
   HpStrCpyA (C->BreakRingM2, sizeof (C->BreakRingM2), "off");
   HpStrCpyA (C->BreakRingM3, sizeof (C->BreakRingM3), "off");
+  HpStrCpyA (C->BreakVtl, sizeof (C->BreakVtl), "off");
+  HpStrCpyA (C->BreakSession, sizeof (C->BreakSession), "off");
   C->UiMode = HpUiAuto;
 
   HpStrCpyA (C->UiRenderer, sizeof (C->UiRenderer), "auto");
@@ -170,12 +172,6 @@ STATIC VOID SkipLine(CUR *c)
 /* Parses one scalar value into Out (strings unescaped, others verbatim). */
 /**
  * @brief Parse scalar.
- *
- * @param c
- * @param Out
- * @param OutSize
- * @param IsString
- * @return
  */
 STATIC BOOLEAN ParseScalar (CUR *c, CHAR8 *Out, UINTN OutSize, BOOLEAN *IsString)
 {
@@ -219,9 +215,6 @@ STATIC BOOLEAN ParseScalar (CUR *c, CHAR8 *Out, UINTN OutSize, BOOLEAN *IsString
 
 /**
  * @brief As bool.
- *
- * @param V
- * @return
  */
 STATIC BOOLEAN AsBool (CONST CHAR8 *V)
 {
@@ -230,9 +223,6 @@ STATIC BOOLEAN AsBool (CONST CHAR8 *V)
 
 /**
  * @brief As u64.
- *
- * @param V
- * @return
  */
 STATIC UINT64 AsU64 (CONST CHAR8 *V)
 {
@@ -244,9 +234,6 @@ STATIC UINT64 AsU64 (CONST CHAR8 *V)
 
 /**
  * @brief As path.
- *
- * @param Dst
- * @param V
  */
 STATIC VOID AsPath (CHAR16 *Dst, CONST CHAR8 *V)
 {
@@ -259,10 +246,24 @@ STATIC VOID AsPath (CHAR16 *Dst, CONST CHAR8 *V)
 }
 
 /**
+ * @brief Convert a BIOS firmware path, preserving leading-slash Unix host paths.
+ */
+STATIC VOID AsBiosPath (CHAR16 *Dst, CONST CHAR8 *V)
+{
+  if (!Dst) return;
+  if (!V || !V[0]) {
+    Dst[0] = 0;
+    return;
+  }
+  if (V[0] == '/') {
+    HpAsciiToWide (Dst, HP_PATH_MAX, V);
+  } else {
+    AsPath (Dst, V);
+  }
+}
+
+/**
  * @brief Sink bit.
- *
- * @param V
- * @return
  */
 STATIC UINT64 SinkBit (CONST CHAR8 *V)
 {
@@ -275,11 +276,6 @@ STATIC UINT64 SinkBit (CONST CHAR8 *V)
 
 /**
  * @brief Apply target.
- *
- * @param T
- * @param K
- * @param V
- * @param Known
  */
 STATIC VOID ApplyTarget (HP_TARGET *T, CONST CHAR8 *K, CONST CHAR8 *V, BOOLEAN *Known)
 {
@@ -310,12 +306,6 @@ STATIC VOID ApplyTarget (HP_TARGET *T, CONST CHAR8 *K, CONST CHAR8 *V, BOOLEAN *
 
 /**
  * @brief Apply.
- *
- * @param C
- * @param Sec
- * @param K
- * @param V
- * @param Line
  */
 STATIC VOID Apply (HP_CONFIG *C, CONST CHAR8 *Sec, CONST CHAR8 *K, CONST CHAR8 *V, UINTN Line)
 {
@@ -329,6 +319,12 @@ STATIC VOID Apply (HP_CONFIG *C, CONST CHAR8 *Sec, CONST CHAR8 *K, CONST CHAR8 *
   } else if (!HpStrICmpA (Sec, "boot")) {
     if (!HpStrICmpA (K, "default"))
       HpStrCpyA (C->DefaultTarget, sizeof (C->DefaultTarget), V);
+    else if (!HpStrICmpA (K, "target_arch") || !HpStrICmpA (K, "arch"))
+      HpStrCpyA (C->TargetArch, sizeof (C->TargetArch), V);
+    else if (!HpStrICmpA (K, "target_file") || !HpStrICmpA (K, "file"))
+      AsPath (C->TargetFile, V);
+    else if (!HpStrICmpA (K, "bios_image") || !HpStrICmpA (K, "bios"))
+      AsBiosPath (C->BiosImage, V);
     else if (!HpStrICmpA (K, "timeout"))
       C->TimeoutSec = (UINT32)AsU64 (V);
     else if (!HpStrICmpA (K, "tui"))
@@ -349,6 +345,12 @@ STATIC VOID Apply (HP_CONFIG *C, CONST CHAR8 *Sec, CONST CHAR8 *K, CONST CHAR8 *
       C->VmwareBackdoor = AsBool (V);
     else if (!HpStrICmpA (K, "vmware_cpuid"))
       C->VmwareCpuidLeaves = AsBool (V);
+    else if (!HpStrICmpA (K, "vsm_mode"))
+      HpStrCpyA (C->VsmMode, sizeof (C->VsmMode), V);
+    else if (!HpStrICmpA (K, "nested_virt") || !HpStrICmpA (K, "nested_vmx"))
+      C->NestedVirt = AsBool (V);
+    else if (!HpStrICmpA (K, "evmcs_mode"))
+      HpStrCpyA (C->EvmcsMode, sizeof (C->EvmcsMode), V);
     else
       known = FALSE;
   } else if (!HpStrICmpA (Sec, "debug")) {
@@ -356,6 +358,8 @@ STATIC VOID Apply (HP_CONFIG *C, CONST CHAR8 *Sec, CONST CHAR8 *K, CONST CHAR8 *
       HpStrCpyA (C->Hotkey, sizeof (C->Hotkey), V);
     else if (!HpStrICmpA (K, "selftest"))
       C->SelfTest = !HpStrICmpA (V, "true");
+    else if (!HpStrICmpA (K, "selftest_vmm"))
+      C->SelfTestVmm = !HpStrICmpA (V, "true");
     else if (!HpStrICmpA (K, "serial_escape"))
       HpStrCpyA (C->SerialEscape, sizeof (C->SerialEscape), V);
     else if (!HpStrICmpA (K, "serial_port"))
@@ -382,8 +386,12 @@ STATIC VOID Apply (HP_CONFIG *C, CONST CHAR8 *Sec, CONST CHAR8 *K, CONST CHAR8 *
   } else if (!HpStrICmpA (Sec, "introspect")) {
     if (!HpStrICmpA (K, "profile"))
       AsPath (C->Profile, V);
+    else if (!HpStrICmpA (K, "symbol_cache"))
+      AsPath (C->SymbolCache, V);
+    else if (!HpStrICmpA (K, "os"))
+      HpStrCpyA (C->IntrospectOs, sizeof (C->IntrospectOs), V);
     else
-      known = (HpStrICmpA (K, "symbol_cache") == 0 || HpStrICmpA (K, "os") == 0);
+      known = FALSE;
   } else if (!HpStrICmpA (Sec, "secureboot")) {
     if (!HpStrICmpA (K, "audit"))
       C->SbAudit = AsBool (V);
@@ -428,6 +436,10 @@ STATIC VOID Apply (HP_CONFIG *C, CONST CHAR8 *Sec, CONST CHAR8 *K, CONST CHAR8 *
       HpStrCpyA (C->BreakRingM2, sizeof (C->BreakRingM2), V);
     else if (!HpStrICmpA (K, "ring_3"))
       HpStrCpyA (C->BreakRingM3, sizeof (C->BreakRingM3), V);
+    else if (!HpStrICmpA (K, "vtl"))
+      HpStrCpyA (C->BreakVtl, sizeof (C->BreakVtl), V);
+    else if (!HpStrICmpA (K, "session"))
+      HpStrCpyA (C->BreakSession, sizeof (C->BreakSession), V);
     else
       known = FALSE;
   } else if (!HpStrICmpA (Sec, "assist")) {
@@ -437,8 +449,17 @@ STATIC VOID Apply (HP_CONFIG *C, CONST CHAR8 *Sec, CONST CHAR8 *K, CONST CHAR8 *
       HpStrCpyA (C->AssistTransport, sizeof (C->AssistTransport), V);
     else
       known = TRUE; /* model/endpoint are host-side         */
+  } else if (!HpStrICmpA (Sec, "host")) {
+    if (!HpStrICmpA (K, "ovmf_code")) {
+      AsBiosPath (C->HostOvmfCode, V);
+    } else if (!HpStrICmpA (K, "ovmf_vars")) {
+      AsBiosPath (C->BiosVars, V);
+    } else if (!HpStrICmpA (K, "esp_size_mb")) {
+      C->HostEspSizeMb = (UINT32)AsU64 (V);
+    }
+    known = TRUE; /* host tooling keys (esp_size_mb, ovmf_code, ovmf_vars, ...) */
   } else {
-    known = TRUE; /* [host], [qemu], [bsp.*]: host tooling */
+    known = TRUE; /* [qemu], [bsp.*]: host tooling */
   }
 
   if (!known) HP_WARN ("config:%u: unknown key '%s' in [%s]\n", (UINT32)Line, K, Sec);
@@ -446,11 +467,6 @@ STATIC VOID Apply (HP_CONFIG *C, CONST CHAR8 *Sec, CONST CHAR8 *K, CONST CHAR8 *
 
 /**
  * @brief Config parse.
- *
- * @param Text
- * @param Len
- * @param C
- * @return
  */
 EFI_STATUS HpConfigParse (IN CONST CHAR8 *Text, IN UINTN Len, IN OUT HP_CONFIG *C)
 {
@@ -555,6 +571,23 @@ EFI_STATUS HpConfigParse (IN CONST CHAR8 *Text, IN UINTN Len, IN OUT HP_CONFIG *
     }
   }
 
+  /* If [boot].target_file is configured, synthesize/sync an "attached" target entry. */
+  if (C->TargetFile[0] != 0) {
+    HP_TARGET *at = HpConfigFindTarget (C, "attached");
+    if (!at && C->TargetCount < HP_MAX_TARGETS) {
+      at = &C->Targets[C->TargetCount++];
+      HpMemSet (at, 0, sizeof (*at));
+      HpStrCpyA (at->Name, sizeof (at->Name), "attached");
+      HpStrCpyA (at->Transport, sizeof (at->Transport), "native");
+    }
+    if (at) {
+      HpStrCpyA (at->Arch, sizeof (at->Arch), C->TargetArch[0] ? C->TargetArch : "x86_64");
+      HpStrCpyW (at->Path, HP_PATH_MAX, C->TargetFile);
+      at->Kind = HpKindNone;
+      if (C->DefaultTarget[0] == 0) HpStrCpyA (C->DefaultTarget, sizeof (C->DefaultTarget), "attached");
+    }
+  }
+
   /* Post-process targets: which ones can HyperProbe.efi launch itself? */
   {
     UINTN i;
@@ -569,6 +602,8 @@ EFI_STATUS HpConfigParse (IN CONST CHAR8 *Text, IN UINTN Len, IN OUT HP_CONFIG *
           t->Kind = HpKindEfi;
         else if (t->Kernel[0])
           t->Kind = HpKindKernel;
+        else if (t->Path[0])
+          t->Kind = HpKindEfi;
       }
 
       t->NativeBootable = (HpStrICmpA (t->Arch, "x86_64") == 0 || HpStrICmpA (t->Arch, "x64") == 0) &&
@@ -584,10 +619,6 @@ EFI_STATUS HpConfigParse (IN CONST CHAR8 *Text, IN UINTN Len, IN OUT HP_CONFIG *
 
 /**
  * @brief Config load.
- *
- * @param C
- * @param OPTIONAL
- * @return
  */
 EFI_STATUS HpConfigLoad (IN OUT HP_CONFIG *C, IN CONST CHAR16 *Explicit OPTIONAL)
 {
@@ -626,21 +657,20 @@ EFI_STATUS HpConfigLoad (IN OUT HP_CONFIG *C, IN CONST CHAR16 *Explicit OPTIONAL
   if (EFI_ERROR (st)) return st;
   HpStrCpyW (C->SourcePath, HP_PATH_MAX, path);
   st = HpConfigParse ((CONST CHAR8 *)data, size, C);
-  HpFree (data);
+  HpFreePages (data, HP_PAGES (size + 1));
   return st;
 }
 
 /**
  * @brief Config print.
- *
- * @param C
  */
 VOID HpConfigPrint (IN CONST HP_CONFIG *C)
 {
   UINTN i;
 
   HpPrint ("config   : %ls\n", C->Loaded ? C->SourcePath : L"(none - defaults)");
-  HpPrint ("boot     : default='%s' timeout=%us tui=%u targets=%u\n", C->DefaultTarget, C->TimeoutSec, C->ShowTui,
+  HpPrint ("boot     : default='%s' arch=%s file='%ls' bios='%ls' timeout=%us tui=%u targets=%u\n", C->DefaultTarget,
+           C->TargetArch[0] ? C->TargetArch : "x86_64", C->TargetFile, C->BiosImage, C->TimeoutSec, C->ShowTui,
            (UINT32)C->TargetCount);
 
   for (i = 0; i < C->TargetCount; i++) {
@@ -652,8 +682,9 @@ VOID HpConfigPrint (IN CONST HP_CONFIG *C)
 
   STATIC CONST CHAR8 *BeName[] = {"off", "auto", "vmx", "svm"};
 
-  HpPrint ("vmm      : backend=%s all_cpus=%u hide=%u vmware_backdoor=%u vmware_cpuid=%u\n", BeName[C->Backend & 3],
-           C->AllCpus, C->HideHypervisor, C->VmwareBackdoor, C->VmwareCpuidLeaves);
+  HpPrint ("vmm      : backend=%s all_cpus=%u hide=%u vsm=%s nested=%u evmcs=%s vmware_bdoor=%u vmware_cpuid=%u\n",
+           BeName[C->Backend & 3], C->AllCpus, C->HideHypervisor, C->VsmMode, C->NestedVirt, C->EvmcsMode,
+           C->VmwareBackdoor, C->VmwareCpuidLeaves);
 
   HpPrint ("ui       : mode=%s renderer=%s serial_mirror=%u menu_key=%s crash_threshold=%u theme=%s\n",
            C->UiMode == HpUiAlways  ? "always"
@@ -661,9 +692,192 @@ VOID HpConfigPrint (IN CONST HP_CONFIG *C)
                                     : "auto",
            C->UiRenderer, C->UiSerialMirror, C->UiMenuKey, C->UiCrashThreshold, C->UiTheme);
 
-  HpPrint ("break    : ring3=%s ring0=%s ring-1=%s ring-2=%s ring-3=%s\n", C->BreakRing3, C->BreakRing0, C->BreakRingM1,
-           C->BreakRingM2, C->BreakRingM3);
+  HpPrint ("break    : ring3=%s ring0=%s ring-1=%s ring-2=%s ring-3=%s vtl=%s session=%s\n", C->BreakRing3,
+           C->BreakRing0, C->BreakRingM1, C->BreakRingM2, C->BreakRingM3, C->BreakVtl, C->BreakSession);
 
   HpPrint ("debug    : hotkey=%s escape=%s serial=0x%x sinks=0x%lx gdbstub=%s\n", C->Hotkey, C->SerialEscape,
            C->SerialPort, C->LogSinks, C->GdbStub);
+}
+
+STATIC VOID AppendCfgFmt (CHAR8 *Buf, UINTN Cap, UINTN *Pos, CONST CHAR8 *Fmt, ...)
+{
+  HP_VA_LIST ap;
+  UINTN      rem;
+
+  if (!Buf || !Pos || *Pos + 1 >= Cap) return;
+  rem = Cap - *Pos;
+  HP_VA_START (ap, Fmt);
+  *Pos += HpVSPrint (Buf + *Pos, rem, Fmt, ap);
+  HP_VA_END (ap);
+  if (*Pos >= Cap) *Pos = Cap - 1;
+}
+
+UINTN HpConfigSerialize (IN CONST HP_CONFIG *C, OUT CHAR8 *Buf, IN UINTN Cap)
+{
+  STATIC CONST CHAR8 *kBeName[]  = {"off", "auto", "vmx", "svm"};
+  STATIC CONST CHAR8 *kLvlName[] = {"error", "warn", "info", "debug", "trace"};
+  UINTN               pos        = 0;
+  UINTN               i;
+  CHAR8               pathA[HP_PATH_MAX];
+
+  if (!C || !Buf || Cap < 16) return 0;
+  Buf[0] = 0;
+
+  AppendCfgFmt (Buf, Cap, &pos, "# HyperProbe configuration (saved from HyperProbe.efi)\n\n[boot]\n");
+  if (C->DefaultTarget[0]) AppendCfgFmt (Buf, Cap, &pos, "default     = \"%s\"\n", C->DefaultTarget);
+  AppendCfgFmt (Buf, Cap, &pos, "target_arch = \"%s\"\n", C->TargetArch[0] ? C->TargetArch : "x86_64");
+  if (C->TargetFile[0]) {
+    HpWideToAscii (pathA, sizeof (pathA), C->TargetFile);
+    AppendCfgFmt (Buf, Cap, &pos, "target_file = '%s'\n", pathA);
+  }
+  if (C->BiosImage[0]) {
+    HpWideToAscii (pathA, sizeof (pathA), C->BiosImage);
+    AppendCfgFmt (Buf, Cap, &pos, "bios_image  = '%s'\n", pathA);
+  }
+  AppendCfgFmt (Buf, Cap, &pos, "timeout     = %u\ntui         = %s\n\n", C->TimeoutSec, C->ShowTui ? "true" : "false");
+
+  AppendCfgFmt (Buf, Cap, &pos, "[vmm]\nbackend         = \"%s\"\nall_cpus        = %s\nhide_hypervisor = %s\n",
+                kBeName[C->Backend & 3], C->AllCpus ? "true" : "false", C->HideHypervisor ? "true" : "false");
+  AppendCfgFmt (Buf, Cap, &pos, "vmware_backdoor = %s\nvmware_cpuid    = %s\nvsm_mode        = \"%s\"\n",
+                C->VmwareBackdoor ? "true" : "false", C->VmwareCpuidLeaves ? "true" : "false",
+                C->VsmMode[0] ? C->VsmMode : "auto");
+  AppendCfgFmt (Buf, Cap, &pos, "nested_virt     = %s\nevmcs_mode      = \"%s\"\n\n",
+                C->NestedVirt ? "true" : "false", C->EvmcsMode[0] ? C->EvmcsMode : "disable");
+
+  AppendCfgFmt (Buf, Cap, &pos, "[ui]\nmode            = \"%s\"\nrenderer        = \"%s\"\nserial_mirror   = %s\n",
+                C->UiMode == HpUiAlways ? "always" : (C->UiMode == HpUiNever ? "never" : "auto"),
+                C->UiRenderer[0] ? C->UiRenderer : "auto", C->UiSerialMirror ? "true" : "false");
+  AppendCfgFmt (Buf, Cap, &pos, "menu_key        = \"%s\"\ncrash_threshold = %u\ntheme           = \"%s\"\n\n",
+                C->UiMenuKey[0] ? C->UiMenuKey : "f2", C->UiCrashThreshold, C->UiTheme[0] ? C->UiTheme : "zensmu");
+
+  AppendCfgFmt (Buf, Cap, &pos, "[debug]\nhotkey        = \"%s\"\nserial_escape = \"%s\"\nserial_port   = 0x%x\n",
+                C->Hotkey[0] ? C->Hotkey : "ctrl+alt+f12", C->SerialEscape[0] ? C->SerialEscape : "^]^]",
+                (UINT32)C->SerialPort);
+  AppendCfgFmt (Buf, Cap, &pos, "serial_baud   = %u\nlog_level     = \"%s\"\n",
+                C->SerialBaud ? C->SerialBaud : HP_SERIAL_BAUD_DEFAULT,
+                kLvlName[C->LogLevel <= HpLogTrace ? C->LogLevel : HpLogInfo]);
+  {
+    BOOLEAN firstSink = TRUE;
+    AppendCfgFmt (Buf, Cap, &pos, "log_sinks     = [");
+    if (C->LogSinks & HP_SINK_CONOUT)   { AppendCfgFmt (Buf, Cap, &pos, "%s\"conout\"",   firstSink ? "" : ", "); firstSink = FALSE; }
+    if (C->LogSinks & HP_SINK_SERIAL)   { AppendCfgFmt (Buf, Cap, &pos, "%s\"serial\"",   firstSink ? "" : ", "); firstSink = FALSE; }
+    if (C->LogSinks & HP_SINK_DEBUGCON) { AppendCfgFmt (Buf, Cap, &pos, "%s\"debugcon\"", firstSink ? "" : ", "); firstSink = FALSE; }
+    if (C->LogSinks & HP_SINK_MEMRING)  { AppendCfgFmt (Buf, Cap, &pos, "%s\"memring\"",  firstSink ? "" : ", "); }
+    AppendCfgFmt (Buf, Cap, &pos, "]\n");
+  }
+  AppendCfgFmt (Buf, Cap, &pos, "break_on_exit_boot_services = %s\nbreak_on_kernel_entry       = %s\n",
+                C->BreakOnExitBootServices ? "true" : "false", C->BreakOnKernelEntry ? "true" : "false");
+  AppendCfgFmt (Buf, Cap, &pos, "break_on_first_syscall      = %s\ngdbstub       = \"%s\"\n",
+                C->BreakOnFirstSyscall ? "true" : "false", C->GdbStub[0] ? C->GdbStub : "off");
+  if (C->SelfTest) AppendCfgFmt (Buf, Cap, &pos, "selftest      = true\n");
+  if (C->SelfTestVmm) AppendCfgFmt (Buf, Cap, &pos, "selftest_vmm  = true\n");
+  AppendCfgFmt (Buf, Cap, &pos, "\n");
+
+  AppendCfgFmt (Buf, Cap, &pos, "[introspect]\nos           = \"%s\"\n",
+                C->IntrospectOs[0] ? C->IntrospectOs : "auto");
+  if (C->Profile[0]) {
+    HpWideToAscii (pathA, sizeof (pathA), C->Profile);
+    AppendCfgFmt (Buf, Cap, &pos, "profile      = '%s'\n", pathA);
+  }
+  if (C->SymbolCache[0]) {
+    HpWideToAscii (pathA, sizeof (pathA), C->SymbolCache);
+    AppendCfgFmt (Buf, Cap, &pos, "symbol_cache = '%s'\n", pathA);
+  }
+  AppendCfgFmt (Buf, Cap, &pos, "\n");
+
+  AppendCfgFmt (Buf, Cap, &pos, "[secureboot]\naudit      = %s\ntcg_log    = %s\nwatch_vars = %s\n\n",
+                C->SbAudit ? "true" : "false", C->SbTcgLog ? "true" : "false", C->SbWatchVars ? "true" : "false");
+
+  AppendCfgFmt (Buf, Cap, &pos, "[assist]\nenable    = %s\ntransport = \"%s\"\n\n",
+                C->AssistEnable ? "true" : "false", C->AssistTransport[0] ? C->AssistTransport : "off");
+
+  AppendCfgFmt (Buf, Cap, &pos, "[platform]\nsmu        = \"%s\"\nsmu_writes = %s\ntrap_smn   = %s\n\n",
+                C->PlatSmu[0] ? C->PlatSmu : "auto", C->PlatSmuWrites ? "true" : "false",
+                C->PlatTrapSmn ? "true" : "false");
+
+  AppendCfgFmt (Buf, Cap, &pos, "[break]\nring3   = \"%s\"\nring0   = \"%s\"\nring_1  = \"%s\"\n",
+                C->BreakRing3[0] ? C->BreakRing3 : "off", C->BreakRing0[0] ? C->BreakRing0 : "off",
+                C->BreakRingM1[0] ? C->BreakRingM1 : "off");
+  AppendCfgFmt (Buf, Cap, &pos, "ring_2  = \"%s\"\nring_3  = \"%s\"\nvtl     = \"%s\"\nsession = \"%s\"\n",
+                C->BreakRingM2[0] ? C->BreakRingM2 : "off", C->BreakRingM3[0] ? C->BreakRingM3 : "off",
+                C->BreakVtl[0] ? C->BreakVtl : "off", C->BreakSession[0] ? C->BreakSession : "off");
+
+  for (i = 0; i < C->TargetCount; i++) {
+    CONST HP_TARGET *t = &C->Targets[i];
+    if (!t->Name[0] || !HpStrICmpA (t->Name, "attached")) continue;
+    AppendCfgFmt (Buf, Cap, &pos, "\n[target.%s]\nkind = \"%s\"\narch = \"%s\"\n",
+                  t->Name, HpTargetKindName (t->Kind), t->Arch[0] ? t->Arch : "x86_64");
+    if (t->Path[0]) {
+      HpWideToAscii (pathA, sizeof (pathA), t->Path);
+      AppendCfgFmt (Buf, Cap, &pos, "path = '%s'\n", pathA);
+    }
+    if (t->Kernel[0]) {
+      HpWideToAscii (pathA, sizeof (pathA), t->Kernel);
+      AppendCfgFmt (Buf, Cap, &pos, "kernel = '%s'\n", pathA);
+    }
+    if (t->Initrd[0]) {
+      HpWideToAscii (pathA, sizeof (pathA), t->Initrd);
+      AppendCfgFmt (Buf, Cap, &pos, "initrd = '%s'\n", pathA);
+    }
+    if (t->Dtb[0]) {
+      HpWideToAscii (pathA, sizeof (pathA), t->Dtb);
+      AppendCfgFmt (Buf, Cap, &pos, "dtb = '%s'\n", pathA);
+    }
+    if (t->Loader[0]) {
+      HpWideToAscii (pathA, sizeof (pathA), t->Loader);
+      AppendCfgFmt (Buf, Cap, &pos, "loader = '%s'\n", pathA);
+    }
+    if (t->Symbols[0]) {
+      HpWideToAscii (pathA, sizeof (pathA), t->Symbols);
+      AppendCfgFmt (Buf, Cap, &pos, "symbols = '%s'\n", pathA);
+    }
+    if (t->Cmdline[0]) AppendCfgFmt (Buf, Cap, &pos, "cmdline = \"%s\"\n", t->Cmdline);
+    if (t->Transport[0] && HpStrICmpA (t->Transport, "native") != 0)
+      AppendCfgFmt (Buf, Cap, &pos, "transport = \"%s\"\n", t->Transport);
+  }
+
+  if (C->HostEspSizeMb != 0 || C->HostOvmfCode[0] != 0 || C->BiosVars[0] != 0) {
+    AppendCfgFmt (Buf, Cap, &pos, "\n[host]\n");
+    if (C->HostEspSizeMb != 0) AppendCfgFmt (Buf, Cap, &pos, "esp_size_mb = %u\n", C->HostEspSizeMb);
+    if (C->HostOvmfCode[0]) {
+      HpWideToAscii (pathA, sizeof (pathA), C->HostOvmfCode);
+      AppendCfgFmt (Buf, Cap, &pos, "ovmf_code = '%s'\n", pathA);
+    }
+    if (C->BiosVars[0]) {
+      HpWideToAscii (pathA, sizeof (pathA), C->BiosVars);
+      AppendCfgFmt (Buf, Cap, &pos, "ovmf_vars = '%s'\n", pathA);
+    }
+  }
+
+  return pos;
+}
+
+VOID HpConfigClearTargetFile (IN OUT HP_CONFIG *C)
+{
+  UINTN i;
+
+  if (!C) return;
+  C->TargetFile[0] = 0;
+  if (!HpStrICmpA (C->DefaultTarget, "attached")) C->DefaultTarget[0] = 0;
+
+  for (i = 0; i < C->TargetCount; i++) {
+    if (!HpStrICmpA (C->Targets[i].Name, "attached")) {
+      UINTN j;
+      for (j = i + 1; j < C->TargetCount; j++) C->Targets[j - 1] = C->Targets[j];
+      C->TargetCount--;
+      HpMemSet (&C->Targets[C->TargetCount], 0, sizeof (C->Targets[0]));
+      break;
+    }
+  }
+}
+
+EFI_STATUS HpConfigSave (IN CONST HP_CONFIG *C, IN EFI_HANDLE Volume, IN CONST CHAR16 *Path)
+{
+  STATIC CHAR8 out[8192];
+  UINTN        len;
+
+  if (!C || !Volume || !Path || !Path[0]) return EFI_INVALID_PARAMETER;
+  len = HpConfigSerialize (C, out, sizeof (out));
+  if (len == 0) return EFI_INVALID_PARAMETER;
+  return HpWriteFile (Volume, Path, out, len);
 }

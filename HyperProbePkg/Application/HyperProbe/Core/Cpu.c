@@ -15,31 +15,35 @@
 /* CPUID leaf and bit constants                                               */
 /* -------------------------------------------------------------------------- */
 
-#define HP_CPUID_VENDOR               0x00000000u
-#define HP_CPUID_FEATURES             0x00000001u
-#define HP_CPUID_STRUCTURED           0x00000007u
-#define HP_CPUID_HYPERVISOR           0x40000000u
-#define HP_CPUID_EXT_MAX              0x80000000u
-#define HP_CPUID_EXT_FEATURES         0x80000001u
-#define HP_CPUID_BRAND_BASE           0x80000002u
-#define HP_CPUID_ADDR_BITS            0x80000008u
-#define HP_CPUID_SVM_FEATURES         0x8000000Au
+/* CPUID leaves. Plain leaf numbers are an enum. */
+enum {
+  HP_CPUID_VENDOR = 0x00000000,
+  HP_CPUID_FEATURES = 0x00000001,
+  HP_CPUID_STRUCTURED = 0x00000007,
+  HP_CPUID_HYPERVISOR = 0x40000000,
+  HP_CPUID_EXT_MAX = 0x80000000,
+  HP_CPUID_EXT_FEATURES = 0x80000001,
+  HP_CPUID_BRAND_BASE = 0x80000002,
+  HP_CPUID_ADDR_BITS = 0x80000008,
+  HP_CPUID_SVM_FEATURES = 0x8000000A
+};
 
-#define HP_CPUID_VMX_BIT              5u    /* CPUID.1:ECX[5] */
-#define HP_CPUID_HYPERVISOR_BIT       31u   /* CPUID.1:ECX[31] */
-#define HP_CPUID_SVM_BIT              2u    /* CPUID.80000001h:ECX[2] */
-#define HP_CPUID_NX_BIT               20u   /* CPUID.80000001h:EDX[20] */
-
-#define HP_STEPPING_MASK              0xFu
-#define HP_MODEL_LOW_SHIFT            4u
-#define HP_MODEL_HIGH_SHIFT           16u
-#define HP_FAMILY_SHIFT               8u
-#define HP_FAMILY_EXT_SHIFT           20u
-#define HP_FAMILY_EXT_THRESHOLD       0xFu
-
-#define HP_BRAND_REGS                 3u
-#define HP_BRAND_CHARS                48u
-#define HP_VENDOR_CHARS               12u
+/* Feature bit positions and field shifts within CPUID registers. */
+enum {
+  HP_CPUID_VMX_BIT        = 5,
+  HP_CPUID_HYPERVISOR_BIT = 31,
+  HP_CPUID_SVM_BIT        = 2,
+  HP_CPUID_NX_BIT         = 20,
+  HP_STEPPING_MASK        = 0xF,
+  HP_MODEL_LOW_SHIFT      = 4,
+  HP_MODEL_HIGH_SHIFT     = 16,
+  HP_FAMILY_SHIFT         = 8,
+  HP_FAMILY_EXT_SHIFT     = 20,
+  HP_FAMILY_EXT_THRESHOLD = 0xF,
+  HP_BRAND_REGS           = 3,
+  HP_BRAND_CHARS          = 48,
+  HP_VENDOR_CHARS         = 12
+};
 
 /* -------------------------------------------------------------------------- */
 /* Vendor string                                                              */
@@ -57,8 +61,6 @@ STATIC VOID CpuSignature(CHAR8 *out, UINT32 b, UINT32 c, UINT32 d)
 /* -------------------------------------------------------------------------- */
 /**
  * @brief Probe the CPU vendor, features, and virtualization support.
- *
- * @param info
  */
 VOID HpCpuProbe(OUT HP_CPU_INFO *info)
 {
@@ -155,6 +157,12 @@ VOID HpCpuProbe(OUT HP_CPU_INFO *info)
             info->VmxEpt = ((secondary & HP_BIT(1)) != 0);
             info->VmxVpid = ((secondary & HP_BIT(5)) != 0);
             info->VmxUnrestricted = ((secondary & HP_BIT(7)) != 0);
+            if (info->VmxEpt) {
+                UINT64 eptCap = 0;
+                if (HpSafeRdmsr(MSR_IA32_VMX_EPT_VPID_CAP, &eptCap)) {
+                    info->VmxEpt1G = ((eptCap & HP_BIT(17)) != 0);
+                }
+            }
         }
     }
 

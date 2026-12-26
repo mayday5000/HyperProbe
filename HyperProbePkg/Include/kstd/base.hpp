@@ -169,7 +169,21 @@ template <class To, class From>
   requires (sizeof (To) == sizeof (From) && trivially_copyable<To> && trivially_copyable<From>)
 constexpr To bit_cast (const From &from) noexcept
 {
+#if defined(__has_builtin)
+#  if __has_builtin(__builtin_bit_cast)
   return __builtin_bit_cast (To, from);
+#  else
+  To to{};
+  __builtin_memcpy (&to, &from, sizeof (To));
+  return to;
+#  endif
+#elif defined(__GNUC__) && __GNUC__ >= 11
+  return __builtin_bit_cast (To, from);
+#else
+  To to{};
+  __builtin_memcpy (&to, &from, sizeof (To));
+  return to;
+#endif
 }
 
 /// Bit helpers used by the VMCS/VMCB/EPT tables.

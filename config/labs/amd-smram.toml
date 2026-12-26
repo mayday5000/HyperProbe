@@ -1,0 +1,21 @@
+# AMD SMRAM / SMM / SMI lab.
+# Boots under QEMU/OVMF. The SMRAM analyzer (M) lists save-state, tseg, and smi.
+# TSeg comes from SMM_ADDR/SMM_MASK; HWCR.SMMLOCK is reported on the panel.
+[boot]
+default = "amd-smram"
+timeout = 3
+tui = true
+
+[vmm]
+backend = "svm"
+
+[target.amd-smram]
+kind = "efi"
+path = "\\EFI\\BOOT\\BOOTX64.EFI"
+
+[debug]
+log_level = "info"
+log_sinks = ["conout", "serial"]
+
+[break]
+ring_2 = "smm-entry"

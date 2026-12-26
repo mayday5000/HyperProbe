@@ -109,6 +109,26 @@ VOID HpVmmReportCapabilities (CONST HP_CPU_INFO *Cpu);
 #define HP_HC_BREAK      (HP_HC_MAGIC | 0x02) /**< break into the debugger      */
 #define HP_HC_LOG        (HP_HC_MAGIC | 0x03) /**< RCX=GVA, RDX=len (bounded)   */
 #define HP_HC_MARK_EVENT (HP_HC_MAGIC | 0x04) /**< boot milestone marker        */
+#define HP_HC_DEVIRT     (HP_HC_MAGIC | 0xFF) /**< cleanly devirtualize vCPU    */
+
+#define HP_EVENT_BOOT_OK 0x424F4F54ULL /* 'BOOT' - clears crash rollback counter */
+
+/** Return whether the guest requested a live VMM self-test / devirt cleanly. */
+UINTN HpVmmRunLiveSelfTest (VOID);
+/** Issue a hypercall using the active CPU vendor instruction (VMMCALL / VMCALL). */
+UINT64 HpVmmHypercall (UINT64 Fn, UINT64 Arg1, UINT64 Arg2);
+/** Translate a guest physical address through the active SLAT (EPT/NPT) tables. */
+BOOLEAN HpSlatTranslateGpa (UINT64 Gpa, UINT64 *OutHpa);
+/** Active frozen guest register snapshot during Ring -1 break-in (valid when gHpRt.GuestValid). */
+extern HP_GUEST_STATE gHpGuestState;
+
+/** VTL 0/1 & Windows Session # control API (VmmCore.cpp). */
+VOID HpVtlApplyConfig (CONST HP_CONFIG *Cfg);
+VOID HpVtlSetBreakpoint (INT32 Vtl, BOOLEAN On);
+VOID HpSessionSetBreakpoint (UINT32 SessionId, BOOLEAN On);
+VOID HpSessionSetAnyBreakpoint (BOOLEAN On);
+BOOLEAN HpVtlRegisterWindowsProcess (UINT64 Cr3, UINT32 SessionId, UINT64 Pid, CONST CHAR8 *ImageName);
+VOID HpVtlPrintStatus (VOID);
 
 /* VMware backdoor (Vmm/Vmware/VmwareBackdoor.c), opt-in via [vmm].vmware_backdoor. */
 #define VMWARE_BDOOR_MAGIC   0x564D5868u /* 'VMXh' */

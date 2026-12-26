@@ -1,0 +1,13 @@
+# ESP boot binaries lab. Available while Boot Services are up.
+# E opens the catalog: bootmgfw.efi, bootx64.efi, BCD, winload.efi.
+[boot]
+default = "esp-binaries"
+timeout = 3
+tui = true
+
+[target.esp-binaries]
+kind = "efi"
+path = "\\EFI\\BOOT\\BOOTX64.EFI"
+
+[secureboot]
+audit = true

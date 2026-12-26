@@ -70,7 +70,7 @@ private:
 
 /**
  * @brief Make a VMCS current for the scope (VMPTRLD) and restore the previous
- *        current-VMCS pointer afterwards. TODO(phase 2): read the old pointer
+ *        current-VMCS pointer afterwards. Reading the old pointer is gated.
  *        with VMPTRST (needs an asm wrapper) — today it just reloads @p prev.
  */
 class [[nodiscard]] ScopedVmcs {

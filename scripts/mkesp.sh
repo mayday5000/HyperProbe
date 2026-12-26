@@ -24,6 +24,7 @@ while [ $# -gt 0 ]; do
     -o) out="$2"; shift ;;
     --config) config="$(realpath "$2")"; shift ;;
     --selftest) args+=(--selftest) ;;
+    --selftest-vmm) args+=(--selftest-vmm) ;;
     --guest) args+=(--guest "$(realpath "$2")"); shift ;;
     --keys) args+=(--keys "$(realpath "$2")"); shift ;;
     --) shift; args+=("$@"); break ;;
