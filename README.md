@@ -5,7 +5,7 @@
 # HyperProbe
 
 <p align="center">
-  <img src="assets/boot-tab-qemu.png" alt="HyperProbe boot tab under QEMU" width="720">
+  <img src="assets/v123_bios_selected.png" alt="HyperProbe BIOS File Picker with a BIOS image selected" width="720">
 </p>
 
 HyperProbe is a freestanding UEFI application and thin Type-1.5 hypervisor (Intel VT-x and AMD-V) for deep pre-boot inspection, Secure Boot and SMRAM analysis, and live Ring −1 hypervisor-assisted OS debugging. It starts in UEFI firmware before any operating system boots, audits the platform (CPU virtualization features, Secure Boot key stores, TPM 2.0, SMM/TSEG/CSME/PSP, AMD SMU), lets you browse attached UEFI filesystems and pick a boot target or BIOS image, and optionally virtualizes every enabled CPU in place before launching the bootloader or kernel.
@@ -14,7 +14,7 @@ Once virtualization is active, HyperProbe remains resident in `EfiRuntimeService
 
 ---
 
-## 1. What "Type-1.5" Hypervisor Means
+### What "Type-1.5" Hypervisor Means
 
 In standard virtualization taxonomy, hypervisors fall into two main categories:
 
@@ -27,7 +27,7 @@ A **Type-1.5 hypervisor** (often called a *blue-pill*, *in-place*, or *UEFI-laun
 2. **Promotes itself to bare-metal:** Before calling `ExitBootServices`, it enables Intel VT-x (`VMXON`) or AMD-V (`EFER.SVME`), reserves persistent memory (`EfiRuntimeServicesData`), and captures the current CPU state as a guest VM.
 3. **Subverts the OS:** It then launches the normal bootloader (`bootmgfw.efi` or `grubx64.efi`). The OS boots thinking it owns the bare metal, while actually running in VMX non-root / SVM guest mode underneath the hypervisor at Ring −1.
 
-## 2. What "Thin" Hypervisor Means
+### What "Thin" Hypervisor Means
 
 A **thin hypervisor** is a minimalist VMM designed to manage a single operating system (1-to-1) rather than multiplexing hardware across multiple VMs.
 
