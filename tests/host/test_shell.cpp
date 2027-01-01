@@ -3,7 +3,7 @@
  * @brief   Host tests for the UEFI shell panel: enter/exit, top bar stays,
  *          scrolling clamps, and the menu is not replaced.
  *
- * SPDX-License-Identifier: MIT
+ * SPDX-License-Identifier: GPL-3.0-only
  */
 #define DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN
 #define DOCTEST_CONFIG_NO_EXCEPTIONS_BUT_WITH_ALL_ASSERTS

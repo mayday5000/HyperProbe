@@ -8,7 +8,7 @@
  *          ring_buffer is single-producer/single-consumer safe when T is
  *          trivially copyable (used for the Ring -1 log and SMN trace).
  *
- * SPDX-License-Identifier: MIT
+ * SPDX-License-Identifier: GPL-3.0-only
  * Author:  Damian Andres Ulanowicz
  */
 #pragma once

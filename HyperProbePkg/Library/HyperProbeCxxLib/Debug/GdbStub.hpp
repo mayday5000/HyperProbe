@@ -6,7 +6,7 @@
  * Host-testable with pluggable I/O and memory callbacks; zero heap allocation.
  * Supports: ?, qSupported, g, G, m, M, c, s, Z0, z0, k.
  *
- * SPDX-License-Identifier: MIT
+ * SPDX-License-Identifier: GPL-3.0-only
  * Author: Damian Andres Ulanowicz
  */
 #pragma once

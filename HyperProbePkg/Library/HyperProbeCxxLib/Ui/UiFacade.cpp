@@ -5,7 +5,7 @@
  * Strictly freestanding: uses HpSPrint (no <cstdio>), every file-scope global
  * is constinit with a trivial destructor (0 .init_array / .fini_array entries).
  *
- * SPDX-License-Identifier: MIT
+ * SPDX-License-Identifier: GPL-3.0-only
  * Author: Damian Andres Ulanowicz
  */
 #include <HyperProbe/UiFacade.h>

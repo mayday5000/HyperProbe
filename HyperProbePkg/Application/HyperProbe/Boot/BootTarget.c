@@ -15,7 +15,7 @@
 
   Spec: UEFI 2.10, §7.4 (LoadImage/StartImage), §13.4 (RAM Disk Protocol).
 
-  SPDX-License-Identifier: MIT
+  SPDX-License-Identifier: GPL-3.0-only
   Author: Damian Andres Ulanowicz
 **/
 #include <HyperProbe/HyperProbe.h>

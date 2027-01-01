@@ -13,7 +13,7 @@
  *                  [--file <fsN:\path>] [--bios <path.fd>] [--tui] [--console]
  *                  [--no-vmm] [--cpu] [--sb] [--selftest-vmm]
  *
- * SPDX-License-Identifier: MIT
+ * SPDX-License-Identifier: GPL-3.0-only
  * Author: Damian Andres Ulanowicz
  */
 

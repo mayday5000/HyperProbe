@@ -2,7 +2,7 @@
  * @file    test_side_effects.cpp
  * @brief   NT field reads through a guest reader, and BCD element lookup.
  *
- * SPDX-License-Identifier: MIT
+ * SPDX-License-Identifier: GPL-3.0-only
  */
 #define DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN
 #define DOCTEST_CONFIG_NO_EXCEPTIONS_BUT_WITH_ALL_ASSERTS

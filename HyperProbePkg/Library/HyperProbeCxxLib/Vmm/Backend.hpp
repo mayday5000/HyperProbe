@@ -10,7 +10,7 @@
  *          contains no virtual calls and the compiler can inline the backend
  *          accessors. The concept documents and enforces the contract.
  *
- * SPDX-License-Identifier: MIT
+ * SPDX-License-Identifier: GPL-3.0-only
  * Author:  Damian Andres Ulanowicz
  */
 #pragma once

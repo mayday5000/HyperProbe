@@ -5,7 +5,7 @@
  *          Windows Session Manager (Session 0 / Session #) CR3 correlation,
  *          unified timeline, and VTL/Session breakpoints.
  *
- * SPDX-License-Identifier: MIT
+ * SPDX-License-Identifier: GPL-3.0-only
  */
 #define DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN
 #define DOCTEST_CONFIG_NO_EXCEPTIONS_BUT_WITH_ALL_ASSERTS

@@ -8,7 +8,7 @@
  *            - O(1) 256-slot open-addressing hash map for CR3 & ~0xFFFULL -> SessionId
  *            - 32-entry correlation timeline & VTL/Session breakpoint engine
  *
- * SPDX-License-Identifier: MIT
+ * SPDX-License-Identifier: GPL-3.0-only
  * Author: Damian Andres Ulanowicz
  */
 #pragma once

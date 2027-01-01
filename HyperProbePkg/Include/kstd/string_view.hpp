@@ -6,7 +6,7 @@
  * Module:  kstd
  * Context: any (no allocation).
  *
- * SPDX-License-Identifier: MIT
+ * SPDX-License-Identifier: GPL-3.0-only
  * Author:  Damian Andres Ulanowicz
  */
 #pragma once

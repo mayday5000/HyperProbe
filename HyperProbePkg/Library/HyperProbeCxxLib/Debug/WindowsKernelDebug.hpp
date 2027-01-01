@@ -8,7 +8,7 @@
  * list lets tests cover a real inspection, edit, and export without a
  * guest.
  *
- * SPDX-License-Identifier: MIT
+ * SPDX-License-Identifier: GPL-3.0-only
  */
 #pragma once
 #include <kstd/kstd.hpp>

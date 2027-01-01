@@ -7,7 +7,7 @@
   format, are reused in phase 2 against a frozen guest vCPU (HP_GUEST_STATE +
   EPT/NPT accessor) when the break-in hotkey fires.
 
-  SPDX-License-Identifier: MIT
+  SPDX-License-Identifier: GPL-3.0-only
   Author: Damian Andres Ulanowicz
 **/
 #include <HyperProbe/HyperProbe.h>

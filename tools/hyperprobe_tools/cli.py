@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: GPL-3.0-only
 # Author: Damian Andres Ulanowicz
 """`python -m hyperprobe_tools <command>` - HyperProbe host tooling CLI."""
 

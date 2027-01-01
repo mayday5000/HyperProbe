@@ -6,7 +6,7 @@
  *          dynamic >4 GiB EPT + 4 KiB host-page cloaking, and VMLAUNCH in place.
  *
  * Module:  HyperProbeCxxLib/Vmm
- * SPDX-License-Identifier: MIT
+ * SPDX-License-Identifier: GPL-3.0-only
  * Author:  Damian Andres Ulanowicz
  */
 #include "VmxBackend.hpp"

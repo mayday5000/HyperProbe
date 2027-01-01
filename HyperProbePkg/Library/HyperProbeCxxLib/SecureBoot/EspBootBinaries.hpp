@@ -7,7 +7,7 @@
  * to the UEFI file system, or replaced by a file chosen in the existing
  * file browser.
  *
- * SPDX-License-Identifier: MIT
+ * SPDX-License-Identifier: GPL-3.0-only
  */
 #pragma once
 #include <kstd/kstd.hpp>

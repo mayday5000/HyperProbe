@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: GPL-3.0-only
 # Author: Damian Andres Ulanowicz
 """Secure Boot key material: generate PK/KEK/db(/MOK) with openssl, build
 EFI_SIGNATURE_LISTs (.esl) and time-based authenticated variable payloads

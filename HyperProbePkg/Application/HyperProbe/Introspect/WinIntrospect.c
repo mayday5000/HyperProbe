@@ -4,7 +4,7 @@
   Reads KUSER_SHARED_DATA for the NT version and walks backward from a
   kernel address looking for the ntoskrnl PE header.
 
-  SPDX-License-Identifier: MIT
+  SPDX-License-Identifier: GPL-3.0-only
   Author: Damian Andres Ulanowicz
 **/
 #include <HyperProbe/WinIntrospect.h>

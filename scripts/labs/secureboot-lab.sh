@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: GPL-3.0-only
 # secureboot-lab.sh - labs for ESP binaries, NVRAM keys, db/dbx, and BCD.
 #
 # Usage:

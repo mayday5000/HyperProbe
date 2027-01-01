@@ -41,7 +41,7 @@ Full toolchain notes (EDK2, Windows, VMware nested): [`docs/SETUP.md`](docs/SETU
 - One logical change per PR; describe *why* and how you tested it (QEMU variant, hardware).
 - Use clear commit messages (imperative mood, e.g. "vmm: handle XSETBV exits").
 - Add an entry under `## [Unreleased]` in [`CHANGELOG.md`](CHANGELOG.md).
-- By submitting a contribution you agree to license it under the MIT licence of this project.
+- By submitting a contribution you agree to license it under the GNU General Public License v3.0, the licence of this project.
 
 ## Reporting bugs
 

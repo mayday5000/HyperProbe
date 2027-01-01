@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: GPL-3.0-only
 # Author: Damian Andres Ulanowicz
 #
 # mkesp.sh - build a GPT disk image with a FAT32 ESP holding HyperProbe.

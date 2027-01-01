@@ -12,7 +12,7 @@
  *
  * Host-testable, zero heap allocation, exact Intel SDM & AMD APM offsets.
  *
- * SPDX-License-Identifier: MIT
+ * SPDX-License-Identifier: GPL-3.0-only
  * Author: Damian Andres Ulanowicz
  */
 #pragma once

@@ -13,7 +13,7 @@
   Spec: open-vm-tools backdoor_def.h (command numbers); Intel SDM Vol. 2A
   CPUID leaf 0x40000000 (hypervisor vendor).
 
-  SPDX-License-Identifier: MIT
+  SPDX-License-Identifier: GPL-3.0-only
   Author: Damian Andres Ulanowicz
 **/
 #include <HyperProbe/Vmm.h>

@@ -8,7 +8,7 @@
  * Module:  HyperProbeCxxLib/Core
  * Context: any (pure logic, host-testable).
  *
- * SPDX-License-Identifier: MIT
+ * SPDX-License-Identifier: GPL-3.0-only
  * Author:  Damian Andres Ulanowicz
  */
 #pragma once

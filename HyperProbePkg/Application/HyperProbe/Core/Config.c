@@ -7,7 +7,7 @@
   for Windows/UEFI paths), integers (dec/0x hex), booleans, flat string
   arrays, and # comments. Unknown keys are reported, never fatal.
 
-  SPDX-License-Identifier: MIT
+  SPDX-License-Identifier: GPL-3.0-only
   Author: Damian Andres Ulanowicz
 **/
 #include <HyperProbe/HyperProbe.h>

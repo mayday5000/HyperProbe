@@ -5,7 +5,7 @@
  * Shows processor brand, architecture, physical memory, and BIOS version.
  * Filled by the firmware probe; host tests drive it directly.
  *
- * SPDX-License-Identifier: MIT
+ * SPDX-License-Identifier: GPL-3.0-only
  */
 #pragma once
 #include <kstd/kstd.hpp>

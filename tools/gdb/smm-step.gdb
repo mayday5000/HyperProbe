@@ -1,5 +1,5 @@
 # smm-step.gdb - step into SMM under QEMU (q35,smm=on + -s/-gdb).  docs/SMM.md "Stepping".
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: GPL-3.0-only
 # Author: Damian Andres Ulanowicz
 #   gdb -q -ex 'target remote :1234' -x tools/gdb/smm-step.gdb   then:  hp-smm-entry 0x7ff00000   (SMBASE from smm_parse.py)
 # QEMU gdbstub reads/writes use the SMM address space while the vCPU is in SMM

@@ -10,7 +10,7 @@
  *              title borders, Row 1 non-overlapping tabs on 80 cols, Row 3
  *              clamped breadcrumbs, and full ANSI CSI F5/F6/F10/F12 serial decoding
  *
- * SPDX-License-Identifier: MIT
+ * SPDX-License-Identifier: GPL-3.0-only
  * Author: Damian Andres Ulanowicz
  */
 #define DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN

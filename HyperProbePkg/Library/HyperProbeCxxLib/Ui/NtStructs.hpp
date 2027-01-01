@@ -7,7 +7,7 @@
  * without clobbering adjacent fields. Default offsets match Windows 10/11
  * 2004-23H2; callers can override offsets from PDB profiles at runtime.
  *
- * SPDX-License-Identifier: MIT
+ * SPDX-License-Identifier: GPL-3.0-only
  */
 #pragma once
 #include <kstd/kstd.hpp>

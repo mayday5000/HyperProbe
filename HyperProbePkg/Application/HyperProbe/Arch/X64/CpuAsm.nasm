@@ -11,7 +11,7 @@
 ; Context: ring 0 (UEFI app before launch, or VMX root / SVM host after).
 ; Syntax:  NASM (EDK2's assembler of choice; -f elf64 for GCC, -f win64 for MSVC).
 ;
-; SPDX-License-Identifier: MIT
+; SPDX-License-Identifier: GPL-3.0-only
 ; Author:  Damian Andres Ulanowicz
 ;------------------------------------------------------------------------------
     DEFAULT REL

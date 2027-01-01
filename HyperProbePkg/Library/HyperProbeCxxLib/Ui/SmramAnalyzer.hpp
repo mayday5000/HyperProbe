@@ -9,7 +9,7 @@
  * Fields carry a source so MSR numbers are not stored as save-state
  * offsets. Counts are derived from the arrays.
  *
- * SPDX-License-Identifier: MIT
+ * SPDX-License-Identifier: GPL-3.0-only
  */
 #pragma once
 #include <kstd/kstd.hpp>

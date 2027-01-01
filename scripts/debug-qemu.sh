@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: GPL-3.0-only
 # Author: Damian Andres Ulanowicz
 #
 # debug-qemu.sh - start QEMU paused with a gdbstub and attach gdb with HyperProbe's helpers.

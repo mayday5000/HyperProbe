@@ -1,5 +1,5 @@
 @echo -off
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: GPL-3.0-only
 # Author: Damian Andres Ulanowicz
 # UEFI shell auto-start: find the volume holding HyperProbe and run it.
 # Press any key during the shell's 5 s countdown to stay in the shell instead.

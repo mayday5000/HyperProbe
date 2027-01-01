@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: GPL-3.0-only
 # Author: Damian Andres Ulanowicz
 """Minimal Linux BTF reader (Documentation/bpf/btf.rst) - enough to compute
 struct member offsets (including members inside anonymous structs/unions,

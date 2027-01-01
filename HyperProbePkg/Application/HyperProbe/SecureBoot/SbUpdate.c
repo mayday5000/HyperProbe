@@ -9,7 +9,7 @@
  *
  * Spec: UEFI 2.10, Section 8.2.2 (Using the EFI_VARIABLE_AUTHENTICATION_2 descriptor).
  *
- * SPDX-License-Identifier: MIT
+ * SPDX-License-Identifier: GPL-3.0-only
  * Author: Damian Andres Ulanowicz
  */
 #include <HyperProbe/HyperProbe.h>

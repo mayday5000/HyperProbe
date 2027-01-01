@@ -9,7 +9,7 @@
  *   - Up to 128 entries per directory with sliding viewport scrolling
  *   - Canonical fsN:\dir\file path builder for boot targets, configs, BIOS, SB
  *
- * SPDX-License-Identifier: MIT
+ * SPDX-License-Identifier: GPL-3.0-only
  * Author: Damian Andres Ulanowicz
  */
 #pragma once

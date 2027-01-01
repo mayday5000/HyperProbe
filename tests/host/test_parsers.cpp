@@ -4,7 +4,7 @@
  *          (PE/COFF reader, stage machine), run under ASan/UBSan.
  *
  * Module:  tests/host
- * SPDX-License-Identifier: MIT
+ * SPDX-License-Identifier: GPL-3.0-only
  * Author:  Damian Andres Ulanowicz
  */
 #define DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN

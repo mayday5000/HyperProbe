@@ -7,7 +7,7 @@
  * Module:  HyperProbeCxxLib/Runtime
  * Context: any.
  *
- * SPDX-License-Identifier: MIT
+ * SPDX-License-Identifier: GPL-3.0-only
  * Author:  Damian Andres Ulanowicz
  */
 #pragma once

@@ -13,7 +13,7 @@
 ;   15 GPRs (rax..r15 minus rsp), vector, error code, then the CPU frame
 ;   RIP, CS, RFLAGS, RSP, SS (SDM Vol.3A 6.14.2, 64-bit mode always pushes SS:RSP).
 ;
-; SPDX-License-Identifier: MIT
+; SPDX-License-Identifier: GPL-3.0-only
 ; Author:  Damian Andres Ulanowicz
 ;------------------------------------------------------------------------------
     DEFAULT REL

@@ -5,7 +5,7 @@
  * These are listed only while the current ring is -2. They cover SMRAM
  * inspection and the SMM save-state area.
  *
- * SPDX-License-Identifier: MIT
+ * SPDX-License-Identifier: GPL-3.0-only
  */
 #pragma once
 #include "WindbgCommands.hpp"

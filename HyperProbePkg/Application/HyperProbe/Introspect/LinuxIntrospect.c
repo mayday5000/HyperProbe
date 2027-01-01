@@ -12,7 +12,7 @@
       "offsets": { "task_struct.tasks": 2376, ... } }
   The parser scans every "key": value pair and maps known keys.
 
-  SPDX-License-Identifier: MIT
+  SPDX-License-Identifier: GPL-3.0-only
   Author: Damian Andres Ulanowicz
 **/
 #include <HyperProbe/LinuxIntrospect.h>

@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: GPL-3.0-only
 # Author: Damian Andres Ulanowicz
 """Minimal QMP client (stdlib only) used by the SMM tooling and the UI companion."""
 

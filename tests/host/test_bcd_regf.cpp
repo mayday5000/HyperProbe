@@ -4,7 +4,7 @@
  *          round-trip tests: header checksum, sequence numbers, nk/lf/vk cells,
  *          canonical BCD element IDs (0x16000048, 0x16000049, 0x16000009).
  *
- * SPDX-License-Identifier: MIT
+ * SPDX-License-Identifier: GPL-3.0-only
  */
 #define DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN
 #define DOCTEST_CONFIG_NO_EXCEPTIONS_BUT_WITH_ALL_ASSERTS

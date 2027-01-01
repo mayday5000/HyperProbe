@@ -7,7 +7,7 @@
  * secondary disks, USB drives, CD/ISO partitions) and lists any directory
  * on demand with directories sorted ahead of files.
  *
- * SPDX-License-Identifier: MIT
+ * SPDX-License-Identifier: GPL-3.0-only
  * Author: Damian Andres Ulanowicz
  */
 #include <HyperProbe/Ui.h>

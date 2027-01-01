@@ -4,7 +4,7 @@
   the detected vendor; unsafe MSRs are protected via HpSafeRdmsr (static
   __hp_extable host IDT fix-up).
 
-  SPDX-License-Identifier: MIT
+  SPDX-License-Identifier: GPL-3.0-only
   Author: Damian Andres Ulanowicz
 **/
 #include <HyperProbe/Platform.h>

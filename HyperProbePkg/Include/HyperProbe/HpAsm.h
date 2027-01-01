@@ -12,7 +12,7 @@
   Return codes of VMX wrappers: 0 = VMsucceed, 1 = VMfailInvalid (CF=1),
   2 = VMfailValid (ZF=1, read VMCS field 0x4400) — Intel SDM Vol.3C 31.2.
 
-  SPDX-License-Identifier: MIT
+  SPDX-License-Identifier: GPL-3.0-only
   Author: Damian Andres Ulanowicz
 **/
 #ifndef HP_ASM_H_

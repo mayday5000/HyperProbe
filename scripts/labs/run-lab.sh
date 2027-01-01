@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: GPL-3.0-only
 # run-lab.sh - boot a HyperProbe lab under QEMU/OVMF with a per-run FAT ESP
 # and writable OVMF_VARS copy, capturing serial + console logs.
 #

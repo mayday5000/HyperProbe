@@ -7,7 +7,7 @@
   the GOP framebuffer and in 24-bit ANSI; Xterm256 / Efi16 are the nearest
   fallbacks for 256-colour serial terminals and for UEFI ConOut (16 colours).
 
-  SPDX-License-Identifier: MIT
+  SPDX-License-Identifier: GPL-3.0-only
   Author: Damian Andres Ulanowicz
 **/
 #ifndef HP_UI_THEME_H_

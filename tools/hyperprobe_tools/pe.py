@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: GPL-3.0-only
 # Author: Damian Andres Ulanowicz
 """PE/COFF helpers: CodeView RSDS -> PDB identity -> Microsoft symbol server.
 

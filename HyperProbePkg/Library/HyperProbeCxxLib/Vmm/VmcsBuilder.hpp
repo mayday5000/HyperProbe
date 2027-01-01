@@ -10,7 +10,7 @@
  *          the whole set in the debugger and diff it against known-good
  *          snapshots (course lesson: dump the VMCS before VMLAUNCH).
  *
- * SPDX-License-Identifier: MIT
+ * SPDX-License-Identifier: GPL-3.0-only
  * Author:  Damian Andres Ulanowicz
  */
 #pragma once

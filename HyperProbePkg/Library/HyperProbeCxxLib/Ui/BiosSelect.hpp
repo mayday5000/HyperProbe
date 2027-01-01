@@ -22,7 +22,7 @@
  *     A cold or warm reboot returns to firmware; the new BIOS path is
  *     used only if the host relaunches QEMU with it.
  *
- * SPDX-License-Identifier: MIT
+ * SPDX-License-Identifier: GPL-3.0-only
  */
 #pragma once
 #include <kstd/kstd.hpp>

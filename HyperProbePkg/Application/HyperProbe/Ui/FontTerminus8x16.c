@@ -5,7 +5,7 @@
   Copyright (C) 2016 Dimitar Toshkov Zhekov; Copyright (C) 2017 Tilman Blumenbach.
   Licensed under the SIL Open Font License, Version 1.1 (docs/licenses/OFL-1.1-Terminus.txt).
   U+25B8/25BA/25C2/25C4 (triangle markers) are drawn by HyperProbe (not Terminus).
-  SPDX-License-Identifier: MIT AND OFL-1.1 (code: MIT, glyph data: OFL-1.1)
+  SPDX-License-Identifier: GPL-3.0-only AND OFL-1.1 (code: GPL-3.0-only, glyph data: OFL-1.1)
   Glyph data: Terminus authors. Bitmap extract bundled with software as
   permitted by OFL section 2; the reserved font name is not used.
 **/

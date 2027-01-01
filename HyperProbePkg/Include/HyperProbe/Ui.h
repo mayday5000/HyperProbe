@@ -23,7 +23,7 @@
   ▸ cursor + highlighted bar, Live vs Staged columns, inspector panes,
   dry-run modal before apply, undo / rollback snapshots.
 
-  SPDX-License-Identifier: MIT
+  SPDX-License-Identifier: GPL-3.0-only
   Author: Damian Andres Ulanowicz
 **/
 #ifndef HP_UI_H_

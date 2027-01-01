@@ -9,7 +9,7 @@
 ;          construction: HostCpu.cpp patches pm32_ptr, lm64_ptr, gdtr+2, and
 ;          HpApTrampolinePatch before copying to the trampoline page.
 ;
-; SPDX-License-Identifier: MIT
+; SPDX-License-Identifier: GPL-3.0-only
 ; Author:  Damian Andres Ulanowicz
 ;------------------------------------------------------------------------------
     SECTION .text

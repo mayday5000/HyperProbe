@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: GPL-3.0-only
 # windows-iso.sh - lab entry for a user-supplied Windows ISO.
 # HyperProbe does not redistribute Windows images.
 #

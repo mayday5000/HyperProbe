@@ -3,7 +3,7 @@
  * @brief   PE/COFF reader implementation + C API (HpPeInspect, HpPeMachineName).
  *
  * Module:  HyperProbeCxxLib/Parsers
- * SPDX-License-Identifier: MIT
+ * SPDX-License-Identifier: GPL-3.0-only
  * Author:  Damian Andres Ulanowicz
  */
 #include "PeImage.hpp"

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: GPL-3.0-only
 # Author: Damian Andres Ulanowicz
 #
 # test-secureboot-qemu.sh - Enforcing Secure Boot + swtpm TPM 2.0 smoke test.

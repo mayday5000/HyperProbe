@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: GPL-3.0-only
 # Author: Damian Andres Ulanowicz
 """Round-trip tests for the pure-Python FAT writer/reader (tools/hyperprobe_tools/fatimg.py)."""
 

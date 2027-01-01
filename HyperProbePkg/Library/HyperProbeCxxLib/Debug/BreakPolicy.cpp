@@ -16,7 +16,7 @@
  * Module:  HyperProbeCxxLib/Debug
  * Context: UEFI app (config time). No allocation.
  *
- * SPDX-License-Identifier: MIT
+ * SPDX-License-Identifier: GPL-3.0-only
  * Author:  Damian Andres Ulanowicz
  */
 #include "../Runtime/HpCxxBridge.hpp"

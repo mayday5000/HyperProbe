@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: GPL-3.0-only
 # fetch-debian.sh - download a small official Debian netboot image for labs.
 # Idempotent: skips the download when the file is already present.
 set -euo pipefail

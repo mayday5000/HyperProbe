@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: GPL-3.0-only
 # Author: Damian Andres Ulanowicz
 """FAT12/16/32 image writer + reader (Microsoft "FAT: General Overview of
 On-Disk Format" v1.03), with VFAT long file names. Stdlib only.

@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: GPL-3.0-only
 # Build outputs (standalone Makefile, EDK2 workspace, run artefacts)
 /_out/
 /_run/

@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: GPL-3.0-only
 # Author: Damian Andres Ulanowicz
 """QEMU launcher for HyperProbe (x86_64 with OVMF; aarch64/riscv64 companions).
 

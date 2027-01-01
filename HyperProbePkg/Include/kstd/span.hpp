@@ -6,7 +6,7 @@
  * Context: any (no allocation). Parsers (PE, BTF, SMRAM) take spans so every
  *          read is range-checked against the buffer they were given.
  *
- * SPDX-License-Identifier: MIT
+ * SPDX-License-Identifier: GPL-3.0-only
  * Author:  Damian Andres Ulanowicz
  */
 #pragma once

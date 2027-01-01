@@ -14,7 +14,7 @@
  *  - no global objects with non-trivial constructors (there is no CRT to run
  *    them; `make check-ctors` enforces this).
  *
- * SPDX-License-Identifier: MIT
+ * SPDX-License-Identifier: GPL-3.0-only
  * Author:  Damian Andres Ulanowicz
  */
 #pragma once

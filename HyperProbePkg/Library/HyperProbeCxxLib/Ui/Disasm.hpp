@@ -7,7 +7,7 @@
  * prefixes, REX, ModR/M, SIB, displacements and immediates; the caller
  * does not.
  *
- * SPDX-License-Identifier: MIT
+ * SPDX-License-Identifier: GPL-3.0-only
  */
 #pragma once
 #include <capstone/capstone.h>

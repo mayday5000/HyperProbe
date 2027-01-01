@@ -6,7 +6,7 @@
  * Windows, the NT set is appended. Commands are data, not parsers: the
  * panel lists them and the debugger backend interprets the ones it knows.
  *
- * SPDX-License-Identifier: MIT
+ * SPDX-License-Identifier: GPL-3.0-only
  */
 #pragma once
 #include <kstd/kstd.hpp>

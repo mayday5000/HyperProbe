@@ -6,7 +6,7 @@
 
         AMD APM Vol. 2 (CPUID), Vol. 3 (SVM).
 
-  SPDX-License-Identifier: MIT
+  SPDX-License-Identifier: GPL-3.0-only
   Author: Damian Andres Ulanowicz
 **/
 #include <HyperProbe/HyperProbe.h>

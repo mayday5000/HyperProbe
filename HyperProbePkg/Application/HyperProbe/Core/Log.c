@@ -3,7 +3,7 @@
   and an in-memory ring. The serial/debugcon/ring sinks keep working after
   ExitBootServices and from VM-exit context (no firmware calls on that path).
 
-  SPDX-License-Identifier: MIT
+  SPDX-License-Identifier: GPL-3.0-only
   Author: Damian Andres Ulanowicz
 **/
 #include <HyperProbe/HyperProbe.h>

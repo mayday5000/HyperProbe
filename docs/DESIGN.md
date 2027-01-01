@@ -513,7 +513,7 @@ Decided by the user on 2026‑12‑05:
   user in firmware setup).
 
 ## 23. Licensing
-Project licence: **MIT** (© 2026 Damian Andres Ulanowicz, [`LICENSE`](../LICENSE)). Embedded
+Project licence: **GNU General Public License v3.0** (© 2026 Damian Andres Ulanowicz, [`LICENSE`](../LICENSE)). Embedded
 third‑party: Terminus font glyphs (OFL‑1.1, `docs/licenses/`), doctest for host tests (MIT,
 `tests/host/third_party/`). GPL/unlicensed projects were read for ideas only and no code was
 copied. All references and their licences: [`THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md).

@@ -10,7 +10,7 @@
  * Module:  HyperProbeCxxLib/Vmm
  * Context: HpVmm* C API: UEFI app (BSP). Hp*ExitHandler: VMX root / SVM host.
  *
- * SPDX-License-Identifier: MIT
+ * SPDX-License-Identifier: GPL-3.0-only
  * Author:  Damian Andres Ulanowicz
  */
 #include "ExitDispatch.hpp"

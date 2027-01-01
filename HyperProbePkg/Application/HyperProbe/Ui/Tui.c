@@ -5,7 +5,7 @@
   Text-mode only (SIMPLE_TEXT_OUTPUT) so it works identically on GOP consoles,
   serial terminals and VMware/QEMU consoles.
 
-  SPDX-License-Identifier: MIT
+  SPDX-License-Identifier: GPL-3.0-only
   Author: Damian Andres Ulanowicz
 **/
 #include <HyperProbe/HyperProbe.h>

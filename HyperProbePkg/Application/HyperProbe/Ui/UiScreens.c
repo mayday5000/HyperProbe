@@ -2,7 +2,7 @@
   UiScreens.c - Tabbed zensmu-style UI (HpUiRun) with two-pane split body,
   real modal stack, in-UI text/hex input modal, and MVI façade side effects.
 
-  SPDX-License-Identifier: MIT
+  SPDX-License-Identifier: GPL-3.0-only
   Author: Damian Andres Ulanowicz
 **/
 #include <HyperProbe/Parsers.h>

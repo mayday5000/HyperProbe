@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: GPL-3.0-only
 #
 # deploy_windows.ps1 - Idempotent environment preparation for HyperProbe.
 #

@@ -1,7 +1,7 @@
 ## @file
 #  HyperProbePkg - UEFI-launched debugging hypervisor for Linux/Windows early boot
 #  and Secure Boot analysis.
-#  SPDX-License-Identifier: MIT
+#  SPDX-License-Identifier: GPL-3.0-only
 #  Author: Damian Andres Ulanowicz
 ##
 [Defines]

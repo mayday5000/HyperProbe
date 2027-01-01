@@ -3,7 +3,7 @@
  * @brief   Host tests for Secure Boot policy: PK, KEK, db, dbx, shim MOK,
  *          SBAT, and TPM 2.0 presence.
  *
- * SPDX-License-Identifier: MIT
+ * SPDX-License-Identifier: GPL-3.0-only
  */
 #define DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN
 #define DOCTEST_CONFIG_NO_EXCEPTIONS_BUT_WITH_ALL_ASSERTS

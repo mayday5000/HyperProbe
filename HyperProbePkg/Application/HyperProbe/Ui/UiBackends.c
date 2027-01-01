@@ -6,7 +6,7 @@
     gHpUiBackendFbRaw  runtime, saved framebuffer captured before ExitBootServices
     gHpUiBackendSerial any time, VT100/ANSI 24-bit colour + DEC 2026 sync output
 
-  SPDX-License-Identifier: MIT
+  SPDX-License-Identifier: GPL-3.0-only
   Author: Damian Andres Ulanowicz
 **/
 #include <HyperProbe/Ui.h>

@@ -6,7 +6,7 @@
  * HWCR bit 0 (SMMLOCK) freezes them. A valid, locked TSeg is the expected
  * state on a production platform.
  *
- * SPDX-License-Identifier: MIT
+ * SPDX-License-Identifier: GPL-3.0-only
  */
 #pragma once
 #include <kstd/kstd.hpp>

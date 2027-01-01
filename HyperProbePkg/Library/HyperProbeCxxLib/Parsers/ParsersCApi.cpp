@@ -9,7 +9,7 @@
  *
  * Spec: Microsoft PE/COFF specification rev 12.0.
  *
- * SPDX-License-Identifier: MIT
+ * SPDX-License-Identifier: GPL-3.0-only
  * Author: Damian Andres Ulanowicz
  */
 

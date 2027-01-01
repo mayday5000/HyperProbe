@@ -13,7 +13,7 @@
   Secure Kernel is active, VTL1 memory is protected by Hyper-V; HyperProbe
   must then be the root of the nested stack or report "VBS active" only.
 
-  SPDX-License-Identifier: MIT
+  SPDX-License-Identifier: GPL-3.0-only
   Author: Damian Andres Ulanowicz
 **/
 #ifndef HP_WIN_INTROSPECT_H_

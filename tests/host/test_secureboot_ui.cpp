@@ -4,7 +4,7 @@
  *          ESL counting + 40-byte EFI_VARIABLE_AUTHENTICATION_2), and BCD
  *          8192-byte regf analyzer.
  *
- * SPDX-License-Identifier: MIT
+ * SPDX-License-Identifier: GPL-3.0-only
  */
 #define DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN
 #define DOCTEST_CONFIG_NO_EXCEPTIONS_BUT_WITH_ALL_ASSERTS

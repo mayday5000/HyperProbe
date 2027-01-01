@@ -12,7 +12,7 @@
  * Spec: UEFI Specification 2.10, Section 32.4.1 (EFI_SIGNATURE_LIST),
  *       Section 8.2 (Secure Boot variables).
  *
- * SPDX-License-Identifier: MIT
+ * SPDX-License-Identifier: GPL-3.0-only
  * Author: Damian Andres Ulanowicz
  */
 

@@ -1,7 +1,7 @@
 /** @file
   HyperProbe.h - Global context and cross-module interfaces.
 
-  SPDX-License-Identifier: MIT
+  SPDX-License-Identifier: GPL-3.0-only
   Author: Damian Andres Ulanowicz
 **/
 #ifndef HYPERPROBE_H_

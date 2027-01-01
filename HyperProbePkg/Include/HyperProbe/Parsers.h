@@ -3,7 +3,7 @@
   Every parser takes (buffer, length) and never reads outside it; malformed
   input yields FALSE, never a fault.
 
-  SPDX-License-Identifier: MIT
+  SPDX-License-Identifier: GPL-3.0-only
   Author: Damian Andres Ulanowicz
 **/
 #ifndef HP_PARSERS_H_

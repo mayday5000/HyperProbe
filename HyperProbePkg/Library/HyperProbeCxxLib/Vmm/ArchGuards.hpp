@@ -8,7 +8,7 @@
  *          restores the previous state in its destructor, so early returns
  *          via KSTD_TRY can never leak IF=0, a foreign CR3, or a stale VMCS.
  *
- * SPDX-License-Identifier: MIT
+ * SPDX-License-Identifier: GPL-3.0-only
  * Author:  Damian Andres Ulanowicz
  */
 #pragma once

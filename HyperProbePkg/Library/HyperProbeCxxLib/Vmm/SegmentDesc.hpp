@@ -9,7 +9,7 @@
  *   - Intel SDM Vol. 3C §24.4.1 (Guest Register State) & §26.3.1.2
  *   - AMD64 APM Vol. 2 §15.5.1 & Table B-2 (VMCB Segment Attributes)
  *
- * SPDX-License-Identifier: MIT
+ * SPDX-License-Identifier: GPL-3.0-only
  * Author: Damian Andres Ulanowicz
  */
 #pragma once

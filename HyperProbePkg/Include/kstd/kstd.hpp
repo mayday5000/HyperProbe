@@ -2,7 +2,7 @@
  * @file    kstd.hpp
  * @brief   Umbrella include for HyperProbe's freestanding C++ library.
  *
- * SPDX-License-Identifier: MIT
+ * SPDX-License-Identifier: GPL-3.0-only
  * Author:  Damian Andres Ulanowicz
  */
 #pragma once

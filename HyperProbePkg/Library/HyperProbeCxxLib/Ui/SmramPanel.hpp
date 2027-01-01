@@ -9,7 +9,7 @@
  * The accessor is a function pointer so host tests can supply a fake
  * SMRAM without linking firmware code.
  *
- * SPDX-License-Identifier: MIT
+ * SPDX-License-Identifier: GPL-3.0-only
  */
 #pragma once
 #include <kstd/kstd.hpp>

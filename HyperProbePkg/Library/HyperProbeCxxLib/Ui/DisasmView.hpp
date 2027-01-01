@@ -8,7 +8,7 @@
  *   - the watch panel is a side pane, shown only when Watch is on
  *   - the command panel is always visible at the bottom
  *
- * SPDX-License-Identifier: MIT
+ * SPDX-License-Identifier: GPL-3.0-only
  */
 #pragma once
 #include "SmmCommands.hpp"

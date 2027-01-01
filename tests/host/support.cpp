@@ -7,7 +7,7 @@
  * Module:  tests/host
  * Context: Linux/WSL host process (hosted libc), never firmware.
  *
- * SPDX-License-Identifier: MIT
+ * SPDX-License-Identifier: GPL-3.0-only
  * Author:  Damian Andres Ulanowicz
  */
 #include <kstd/kstd.hpp>

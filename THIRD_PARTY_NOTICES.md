@@ -1,6 +1,6 @@
 # Third-party notices
 
-The project itself is MIT-licensed ([`LICENSE`](LICENSE), © 2026 Damian Andres Ulanowicz).
+The project itself is licensed under the GNU General Public License v3.0 ([`LICENSE`](LICENSE), © 2026 Damian Andres Ulanowicz).
 This file lists **everything third-party** the project bundles, builds against, runs, or took
 ideas from, with its licence and how it is used. "Ideas only" means the source was read to
 understand a technique; no code, comments, tables or text were copied, and the HyperProbe code was

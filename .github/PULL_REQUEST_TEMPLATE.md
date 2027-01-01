@@ -1,4 +1,4 @@
-<!-- SPDX-License-Identifier: MIT -->
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
 ## What and why
 
 <!-- What does this change and why? Link the issue / ROADMAP item. -->

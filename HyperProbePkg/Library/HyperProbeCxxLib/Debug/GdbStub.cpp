@@ -3,7 +3,7 @@
  * @brief   Firmware transport glue binding hp::gdb::Session to COM2 (0x2F8)
  *          or QEMU debugcon (0xE9) for live Ring -1 guest debugging.
  *
- * SPDX-License-Identifier: MIT
+ * SPDX-License-Identifier: GPL-3.0-only
  * Author: Damian Andres Ulanowicz
  */
 #include "GdbStub.hpp"

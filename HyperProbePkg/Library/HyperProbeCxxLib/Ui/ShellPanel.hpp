@@ -6,7 +6,7 @@
  * replaced. Exit returns to the menu that was active. Output is a ring
  * of lines so scrolling stays bounded and does not grow without limit.
  *
- * SPDX-License-Identifier: MIT
+ * SPDX-License-Identifier: GPL-3.0-only
  */
 #pragma once
 #include <kstd/kstd.hpp>

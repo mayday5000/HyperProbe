@@ -1,5 +1,5 @@
 # hyperprobe.gdb - symbols for HyperProbe.efi (EDK2 DEBUG build: HyperProbe.debug is an ELF with DWARF).
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: GPL-3.0-only
 # Author: Damian Andres Ulanowicz
 #   (gdb) hp-load 0x1e2b9000          # base from the serial log line "image base ..."
 # The standalone Makefile build is stripped; use ./scripts/build.sh edk2 DEBUG for source-level gdb.

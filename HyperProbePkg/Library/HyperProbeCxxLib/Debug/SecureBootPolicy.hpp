@@ -5,7 +5,7 @@
  * Interprets the mode flags and the presence of PK, KEK, db, dbx, shim MOK,
  * SBAT, and a TPM 2.0 protocol. Used by the audit UI and by host tests.
  *
- * SPDX-License-Identifier: MIT
+ * SPDX-License-Identifier: GPL-3.0-only
  */
 #pragma once
 #include <kstd/kstd.hpp>

@@ -4,7 +4,7 @@
  *          packet framing, checksum validation, x86-64 register read/write,
  *          memory access, software INT3 breakpoint save/restore, and step/resume.
  *
- * SPDX-License-Identifier: MIT
+ * SPDX-License-Identifier: GPL-3.0-only
  */
 #define DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN
 #define DOCTEST_CONFIG_NO_EXCEPTIONS_BUT_WITH_ALL_ASSERTS

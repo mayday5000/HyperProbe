@@ -4,7 +4,7 @@
  *          kernel debug session: KUSER_SHARED_DATA, ntoskrnl PE scan,
  *          EPROCESS walk, field edit, and export.
  *
- * SPDX-License-Identifier: MIT
+ * SPDX-License-Identifier: GPL-3.0-only
  */
 #define DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN
 #define DOCTEST_CONFIG_NO_EXCEPTIONS_BUT_WITH_ALL_ASSERTS

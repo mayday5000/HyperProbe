@@ -8,7 +8,7 @@
  * Module:  HyperProbeCxxLib/Vmm
  * Context: UEFI app (init) and Ring -1 host exceptions (interrupts off).
  *
- * SPDX-License-Identifier: MIT
+ * SPDX-License-Identifier: GPL-3.0-only
  * Author:  Damian Andres Ulanowicz
  */
 #include "../Runtime/HpCxxBridge.hpp"

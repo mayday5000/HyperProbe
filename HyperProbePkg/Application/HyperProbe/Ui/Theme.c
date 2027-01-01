@@ -1,6 +1,6 @@
 /** @file
   Theme.c - palette table (zensmu `top` palette, MIT) and font lookup.
-  SPDX-License-Identifier: MIT
+  SPDX-License-Identifier: GPL-3.0-only
   Author: Damian Andres Ulanowicz
 **/
 #include <HyperProbe/UiTheme.h>

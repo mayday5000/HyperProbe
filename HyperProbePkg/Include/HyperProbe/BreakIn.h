@@ -1,6 +1,6 @@
 /** @file
   BreakIn.h - Hotkey break-in detectors usable from VM-exit context.
-  SPDX-License-Identifier: MIT
+  SPDX-License-Identifier: GPL-3.0-only
   Author: Damian Andres Ulanowicz
 **/
 #ifndef HP_BREAKIN_H_

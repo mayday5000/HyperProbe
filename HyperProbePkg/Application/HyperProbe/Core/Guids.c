@@ -1,6 +1,6 @@
 /** @file
   Guids.c - GUID values used by HyperProbe (from the UEFI 2.10 / shim specs).
-  SPDX-License-Identifier: MIT
+  SPDX-License-Identifier: GPL-3.0-only
   Author: Damian Andres Ulanowicz
 **/
 #include <HyperProbe/HpBase.h>

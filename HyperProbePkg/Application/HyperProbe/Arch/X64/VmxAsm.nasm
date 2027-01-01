@@ -13,7 +13,7 @@
 ;   ZF=1            -> VMfailValid (error in VM-instruction-error field 0x4400) -> return 2
 ;   CF=0 and ZF=0   -> VMsucceed                              -> return 0
 ;
-; SPDX-License-Identifier: MIT
+; SPDX-License-Identifier: GPL-3.0-only
 ; Author:  Damian Andres Ulanowicz
 ;------------------------------------------------------------------------------
     DEFAULT REL

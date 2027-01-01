@@ -6,7 +6,7 @@
     * Standalone (top-level Makefile, gcc + GNU ld i386pep) - zero-dependency
       quick build used for CI/smoke tests and on machines without an EDK2 tree.
 
-  SPDX-License-Identifier: MIT
+  SPDX-License-Identifier: GPL-3.0-only
   Author: Damian Andres Ulanowicz
 **/
 #ifndef HP_BASE_H_

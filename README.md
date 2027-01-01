@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="assets/logo.png" alt="HyperProbe" width="380">
+  <img src="assets/logo.png" alt="HyperProbe Core" width="380">
 </p>
 
-# HyperProbe
+# HyperProbe Core
 
 <p align="center">
   <img src="assets/v123_bios_selected.png" alt="HyperProbe BIOS File Picker with a BIOS image selected" width="720">
@@ -336,4 +336,4 @@ HyperProbe runs at maximum pre-boot privilege and is intended solely for researc
 - Nested virtualization, VMware backdoor emulation, and SMU writes are opt-in and off by default.
 - HyperProbe does not bypass Secure Boot; on enforcing systems, `HyperProbe.efi` must be signed by a platform-trusted key.
 
-**License**: MIT License — Copyright (c) 2026 Damian Andres Ulanowicz ([LICENSE](LICENSE)). Embedded Terminus 8×16 glyph bitmaps (`FontTerminus8x16.c`) are licensed under SIL Open Font License 1.1 ([OFL-1.1-Terminus.txt](docs/licenses/OFL-1.1-Terminus.txt)).
+**License**: GNU General Public License v3.0 — Copyright (c) 2026 Damian Andres Ulanowicz ([LICENSE](LICENSE)). Embedded Terminus 8×16 glyph bitmaps (`FontTerminus8x16.c`) are licensed under SIL Open Font License 1.1 ([OFL-1.1-Terminus.txt](docs/licenses/OFL-1.1-Terminus.txt)).

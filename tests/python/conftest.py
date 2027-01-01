@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: GPL-3.0-only
 # Author: Damian Andres Ulanowicz
 """pytest configuration: make tools/ importable (hyperprobe_tools, smm_parse, smram_dump)."""
 

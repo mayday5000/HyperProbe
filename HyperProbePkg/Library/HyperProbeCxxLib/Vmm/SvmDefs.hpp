@@ -7,7 +7,7 @@
  * Sources: AMD64 APM Vol.2 (rev 3.42): App. B "Layout of VMCB" (tables B-1,
  *          B-2), App. C "SVM Intercept Exit Codes", 15.13 intercept bits.
  *
- * SPDX-License-Identifier: MIT
+ * SPDX-License-Identifier: GPL-3.0-only
  * Author:  Damian Andres Ulanowicz
  */
 #pragma once

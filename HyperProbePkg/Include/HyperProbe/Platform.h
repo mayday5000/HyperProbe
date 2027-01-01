@@ -9,7 +9,7 @@
   TCG plugin) gives full SMM introspection. Ring -3 (Intel CSME / AMD PSP) is
   never an execution context for us: only a platform status panel.
 
-  SPDX-License-Identifier: MIT
+  SPDX-License-Identifier: GPL-3.0-only
   Author: Damian Andres Ulanowicz
 **/
 #ifndef HP_PLATFORM_H_

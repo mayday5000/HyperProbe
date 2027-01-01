@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: GPL-3.0-only
 # Author: Damian Andres Ulanowicz
 """Rasterize a monospaced TTF (default: Terminus TTF, SIL OFL 1.1) into the
 8x16 bitmap glyph table used by HyperProbe's GOP renderer
@@ -56,7 +56,7 @@ def main():
             "  Copyright (C) 2016 Dimitar Toshkov Zhekov; Copyright (C) 2017 Tilman Blumenbach.\n"
             "  Licensed under the SIL Open Font License, Version 1.1 (docs/licenses/OFL-1.1-Terminus.txt).\n"
             "  U+25B8/25BA/25C2/25C4 (triangle markers) are drawn by HyperProbe (not Terminus).\n"
-            "  SPDX-License-Identifier: MIT AND OFL-1.1 (code: MIT, glyph data: OFL-1.1)\n"
+            "  SPDX-License-Identifier: GPL-3.0-only AND OFL-1.1 (code: GPL-3.0-only, glyph data: OFL-1.1)\n"
             "  Author: Damian Andres Ulanowicz (generator); Terminus authors (glyphs)\n"
             "  Bitmap extract bundled with software as permitted by OFL section 2.\n**/\n"
         )

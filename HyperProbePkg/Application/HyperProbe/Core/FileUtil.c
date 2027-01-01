@@ -2,7 +2,7 @@
   FileUtil.c - Volume enumeration, file loading and device-path building on
   top of EFI_SIMPLE_FILE_SYSTEM_PROTOCOL.
 
-  SPDX-License-Identifier: MIT
+  SPDX-License-Identifier: GPL-3.0-only
   Author: Damian Andres Ulanowicz
 **/
 #include <HyperProbe/HyperProbe.h>

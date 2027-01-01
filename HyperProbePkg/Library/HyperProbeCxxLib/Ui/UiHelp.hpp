@@ -5,7 +5,7 @@
  * F1 opens help from any tab. The catalog is data so the firmware can
  * render it and host tests can check that every function is documented.
  *
- * SPDX-License-Identifier: MIT
+ * SPDX-License-Identifier: GPL-3.0-only
  */
 #pragma once
 #include <kstd/kstd.hpp>

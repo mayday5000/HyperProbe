@@ -5,7 +5,7 @@
  *          GPA -> HPA translation, GDT segment decoding (code/data/null/64-bit
  *          TSS), VMX/SVM I/O & MSR bitmaps, and x86-64 instruction-length decoder.
  *
- * SPDX-License-Identifier: MIT
+ * SPDX-License-Identifier: GPL-3.0-only
  */
 #define DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN
 #define DOCTEST_CONFIG_NO_EXCEPTIONS_BUT_WITH_ALL_ASSERTS

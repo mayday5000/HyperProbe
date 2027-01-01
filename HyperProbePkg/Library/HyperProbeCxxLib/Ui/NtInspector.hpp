@@ -6,7 +6,7 @@
  * between structures and between fields, edits a field value, and can
  * export the current structure to a file on the UEFI file system.
  *
- * SPDX-License-Identifier: MIT
+ * SPDX-License-Identifier: GPL-3.0-only
  */
 #pragma once
 #include "NtStructs.hpp"

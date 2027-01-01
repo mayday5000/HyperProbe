@@ -9,7 +9,7 @@
 ; Context: SVM host (Ring -1). EFER.SVME=1 and VM_HSAVE_PA programmed
 ;          (AMD APM Vol.2 15.4/15.30.4) before the first VMRUN.
 ;
-; SPDX-License-Identifier: MIT
+; SPDX-License-Identifier: GPL-3.0-only
 ; Author:  Damian Andres Ulanowicz
 ;------------------------------------------------------------------------------
     DEFAULT REL

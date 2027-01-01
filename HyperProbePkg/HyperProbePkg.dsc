@@ -2,7 +2,7 @@
 #  HyperProbePkg platform description.
 #    build -p HyperProbePkg/HyperProbePkg.dsc -a X64 -t GCC5 -b DEBUG      (Linux/WSL)
 #    build -p HyperProbePkg\HyperProbePkg.dsc -a X64 -t VS2022 -b DEBUG    (Windows)
-#  SPDX-License-Identifier: MIT
+#  SPDX-License-Identifier: GPL-3.0-only
 #  Author: Damian Andres Ulanowicz
 ##
 [Defines]

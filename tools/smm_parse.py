@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: GPL-3.0-only
 # Author: Damian Andres Ulanowicz
 """smm_parse.py - list SMI handlers and SMM drivers in an SMRAM dump (docs/SMM.md).
 

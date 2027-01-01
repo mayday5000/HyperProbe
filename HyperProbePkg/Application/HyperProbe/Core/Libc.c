@@ -1,6 +1,6 @@
 /** @file
   Libc.c - Freestanding string/memory helpers (no CRT, no EDK2 BaseLib needed).
-  SPDX-License-Identifier: MIT
+  SPDX-License-Identifier: GPL-3.0-only
   Author: Damian Andres Ulanowicz
 **/
 #include <HyperProbe/HyperProbe.h>

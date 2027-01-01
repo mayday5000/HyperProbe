@@ -3,7 +3,7 @@
  * @brief   Host tests for the lab scenarios: EFI-stub VirtOn -> GuestEarlyKernel,
  *          and the stage path a Debian or Windows guest would take.
  *
- * SPDX-License-Identifier: MIT
+ * SPDX-License-Identifier: GPL-3.0-only
  */
 #define DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN
 #define DOCTEST_CONFIG_NO_EXCEPTIONS_BUT_WITH_ALL_ASSERTS

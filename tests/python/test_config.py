@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: GPL-3.0-only
 # Author: Damian Andres Ulanowicz
 """Tests for hyperprobe.toml validation (tools/hyperprobe_tools/config.py).
 

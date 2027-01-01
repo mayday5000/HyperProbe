@@ -5,7 +5,7 @@
   so the exit path has no indirect calls. See docs/DESIGN.md section 4 and
   docs/CODING.md for the asm -> C -> C++ layering.
 
-  SPDX-License-Identifier: MIT
+  SPDX-License-Identifier: GPL-3.0-only
   Author: Damian Andres Ulanowicz
 **/
 #ifndef HP_VMM_H_

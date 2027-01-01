@@ -7,7 +7,7 @@
 
   Spec: Intel SDM Vol. 3A, Chapter 4.5 (4-level and 5-level paging).
 
-  SPDX-License-Identifier: MIT
+  SPDX-License-Identifier: GPL-3.0-only
   Author: Damian Andres Ulanowicz
 **/
 #ifndef HP_MEMVIEW_H_

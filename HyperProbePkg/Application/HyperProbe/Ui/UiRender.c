@@ -9,7 +9,7 @@
     - ConOut->QueryMode is only queried when Boot Services are up AND ConOut is active.
     - Modal region save/restore supports nested popups with strict bounds clamping.
 
-  SPDX-License-Identifier: MIT
+  SPDX-License-Identifier: GPL-3.0-only
   Author: Damian Andres Ulanowicz
 **/
 #include <HyperProbe/Ui.h>

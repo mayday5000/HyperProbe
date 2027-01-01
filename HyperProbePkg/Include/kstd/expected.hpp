@@ -7,7 +7,7 @@
  *          (or expected<T, SpecificError>) instead of throwing; the C ABI
  *          boundary converts Status to EFI_STATUS (see HpCxxBridge.hpp).
  *
- * SPDX-License-Identifier: MIT
+ * SPDX-License-Identifier: GPL-3.0-only
  * Author:  Damian Andres Ulanowicz
  */
 #pragma once

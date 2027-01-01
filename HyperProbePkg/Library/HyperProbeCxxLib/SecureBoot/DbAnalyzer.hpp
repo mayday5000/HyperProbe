@@ -3,7 +3,7 @@
  * @brief   db and dbx analyzer with overflow-safe EFI_SIGNATURE_LIST parsing
  *          and 40-byte EFI_VARIABLE_AUTHENTICATION_2 header construction.
  *
- * SPDX-License-Identifier: MIT
+ * SPDX-License-Identifier: GPL-3.0-only
  */
 #pragma once
 #include <kstd/kstd.hpp>

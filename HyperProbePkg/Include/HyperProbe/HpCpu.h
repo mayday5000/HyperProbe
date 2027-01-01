@@ -1,7 +1,7 @@
 /** @file
   HpCpu.h - CPU intrinsics (CPUID, MSR, CR, port I/O) for GCC/Clang and MSVC.
 
-  SPDX-License-Identifier: MIT
+  SPDX-License-Identifier: GPL-3.0-only
   Author: Damian Andres Ulanowicz
 **/
 #ifndef HP_CPU_H_

@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: GPL-3.0-only
 # Author: Damian Andres Ulanowicz
 """Tests for small host-tool helpers: checksum parsing, doc anchors, QEMU command line, PetaLinux config."""
 

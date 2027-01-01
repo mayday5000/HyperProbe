@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: GPL-3.0-only
 # Author: Damian Andres Ulanowicz
 #
 # run-petalinux-qemu.sh - boot a PetaLinux project on AMD's QEMU fork, or on the real board

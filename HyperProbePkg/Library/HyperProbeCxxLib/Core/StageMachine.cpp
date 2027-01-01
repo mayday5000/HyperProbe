@@ -7,7 +7,7 @@
  * Context: UEFI app now; VMX root / SVM host from phase 2 (no locks needed:
  *          only the BSP or the parked-debugger path writes the stage).
  *
- * SPDX-License-Identifier: MIT
+ * SPDX-License-Identifier: GPL-3.0-only
  * Author:  Damian Andres Ulanowicz
  */
 #include "StageMachine.hpp"

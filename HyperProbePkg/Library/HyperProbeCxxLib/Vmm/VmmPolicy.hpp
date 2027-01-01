@@ -9,7 +9,7 @@
  * Zero dependencies beyond kstd/base.hpp so both freestanding firmware and
  * ASan/UBSan host tests execute identical logic.
  *
- * SPDX-License-Identifier: MIT
+ * SPDX-License-Identifier: GPL-3.0-only
  * Author: Damian Andres Ulanowicz
  */
 #pragma once

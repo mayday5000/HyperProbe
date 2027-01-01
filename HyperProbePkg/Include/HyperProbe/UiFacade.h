@@ -9,7 +9,7 @@
  *   - One-shot consumed UI side-effect queue (no stale/sticky events)
  *   - Firmware data hooks (Sysinfo, Vendor, Ring, Guest OS, FS entries, NT/SMRAM/BCD/db)
  *
- * SPDX-License-Identifier: MIT
+ * SPDX-License-Identifier: GPL-3.0-only
  * Author: Damian Andres Ulanowicz
  */
 #ifndef HP_UI_FACADE_H_

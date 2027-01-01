@@ -11,7 +11,7 @@
  *          (firmware: Library/HyperProbeCxxLib/CxxRuntime.cpp; host tests:
  *          tests/host/support.cpp).
  *
- * SPDX-License-Identifier: MIT
+ * SPDX-License-Identifier: GPL-3.0-only
  * Author:  Damian Andres Ulanowicz
  */
 #pragma once

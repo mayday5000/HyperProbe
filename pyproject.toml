@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: GPL-3.0-only
 # Author: Damian Andres Ulanowicz
 #
 # Python host tooling for HyperProbe (tools/). Stdlib-only at runtime; this file
@@ -9,7 +9,7 @@ name = "hyperprobe-tools"
 version = "0.1.0.dev0"
 description = "Host tooling for HyperProbe: ESP/ISO images, Secure Boot lab keys, QEMU/OVMF runner, SMRAM analysis"
 readme = "README.md"
-license = { text = "MIT" }
+license = { text = "GPL-3.0-only" }
 authors = [{ name = "Damian Andres Ulanowicz" }]
 requires-python = ">=3.8"
 dependencies = []

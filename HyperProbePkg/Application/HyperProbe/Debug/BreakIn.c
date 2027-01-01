@@ -16,7 +16,7 @@
              firmware/QEMU) or serial/NMI. xHCI snooping is a stretch goal.
     * Hypercall HP_HC_BREAK from a guest helper (CPL0-only).
 
-  SPDX-License-Identifier: MIT
+  SPDX-License-Identifier: GPL-3.0-only
   Author: Damian Andres Ulanowicz
 **/
 #include <HyperProbe/BreakIn.h>

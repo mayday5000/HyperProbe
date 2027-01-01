@@ -7,7 +7,7 @@
   function 0. The index is restored after every access so firmware and the
   guest see the pair as they left it.
 
-  SPDX-License-Identifier: MIT
+  SPDX-License-Identifier: GPL-3.0-only
 **/
 #include <HyperProbe/AmdSmu.h>
 #include <HyperProbe/Platform.h>

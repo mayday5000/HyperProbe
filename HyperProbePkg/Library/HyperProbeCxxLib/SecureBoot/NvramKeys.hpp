@@ -6,7 +6,7 @@
  * the UEFI file system, and can stage a live replace from a file the user
  * picked in the existing file browser.
  *
- * SPDX-License-Identifier: MIT
+ * SPDX-License-Identifier: GPL-3.0-only
  */
 #pragma once
 #include <kstd/kstd.hpp>

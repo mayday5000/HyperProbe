@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: GPL-3.0-only
 # Author: Damian Andres Ulanowicz
 #
 # mkiso.sh - build a hybrid ISO (El Torito UEFI boot image + ISO 9660) with HyperProbe.

@@ -8,7 +8,7 @@
  * aligned page arrays so both firmware (EfiRuntimeServicesData) and
  * ASan/UBSan host tests exercise the exact same code.
  *
- * SPDX-License-Identifier: MIT
+ * SPDX-License-Identifier: GPL-3.0-only
  * Author: Damian Andres Ulanowicz
  */
 #pragma once

@@ -6,7 +6,7 @@
   addresses from System.map or a kallsyms scan; KASLR slide is recovered at
   runtime from MSR_LSTAR (entry_SYSCALL_64) and the IDT.
 
-  SPDX-License-Identifier: MIT
+  SPDX-License-Identifier: GPL-3.0-only
   Author: Damian Andres Ulanowicz
 **/
 #ifndef HP_LINUX_INTROSPECT_H_

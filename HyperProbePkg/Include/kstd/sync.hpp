@@ -10,7 +10,7 @@
  *          ScopedVmcs) live in HyperProbe/Cxx/ArchGuards.hpp because they need
  *          the asm layer.
  *
- * SPDX-License-Identifier: MIT
+ * SPDX-License-Identifier: GPL-3.0-only
  * Author:  Damian Andres Ulanowicz
  */
 #pragma once

@@ -7,7 +7,7 @@
    row 3  Breadcrumb: Main > <Tab> [> <Popup>]
    row 4  Horizontal divider rule
 
-  SPDX-License-Identifier: MIT
+  SPDX-License-Identifier: GPL-3.0-only
   Author: Damian Andres Ulanowicz
 **/
 #include <HyperProbe/Ui.h>

@@ -8,7 +8,7 @@
 
   Spec: Intel SDM Vol. 3A, Chapter 4.5.
 
-  SPDX-License-Identifier: MIT
+  SPDX-License-Identifier: GPL-3.0-only
   Author: Damian Andres Ulanowicz
 **/
 #include <HyperProbe/MemView.h>

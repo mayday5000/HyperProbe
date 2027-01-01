@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: GPL-3.0-only
 # Author: Damian Andres Ulanowicz
 """ISO 9660 (ECMA-119) writer with an El Torito UEFI (platform 0xEF,
 no-emulation) boot entry pointing at a FAT image, plus an "isohybrid"-style

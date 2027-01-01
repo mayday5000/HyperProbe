@@ -6,7 +6,7 @@
  * per-ring breakpoints. Disassembly, watch, and command panels live in
  * DisasmView.hpp so this file stays the session shell.
  *
- * SPDX-License-Identifier: MIT
+ * SPDX-License-Identifier: GPL-3.0-only
  */
 #pragma once
 #include <kstd/kstd.hpp>

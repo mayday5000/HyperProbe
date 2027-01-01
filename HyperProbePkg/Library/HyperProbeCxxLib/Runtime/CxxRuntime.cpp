@@ -15,7 +15,7 @@
  * destructor. `make check-ctors` fails the build if any C++ object carries an
  * .init_array/.ctors/.fini_array section (docs/CODING.md "Globals").
  *
- * SPDX-License-Identifier: MIT
+ * SPDX-License-Identifier: GPL-3.0-only
  * Author:  Damian Andres Ulanowicz
  */
 #include "HpCxxBridge.hpp"

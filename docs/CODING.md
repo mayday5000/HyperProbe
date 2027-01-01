@@ -110,12 +110,12 @@ compile and run in host tests.
 ## 4. Commenting rules
 
 1. **File header** in every source file (asm, C, C++, Python, shell, PowerShell, EDK2 metadata):
-   purpose, module, `SPDX-License-Identifier: MIT`, `Author: Damian Andres Ulanowicz`.
+   purpose, module, `SPDX-License-Identifier: GPL-3.0-only`, `Author: Damian Andres Ulanowicz`.
    ```c
    /** @file
      VmxBackend.cpp - Intel VT-x backend (VMXON/VMCS/EPT) behind vmm::ArchBackend.
 
-     SPDX-License-Identifier: MIT
+     SPDX-License-Identifier: GPL-3.0-only
      Author: Damian Andres Ulanowicz
    **/
    ```

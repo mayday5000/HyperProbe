@@ -1,5 +1,5 @@
 # hyperprobe.toml - HyperProbe configuration (TOML subset shared by HyperProbe.efi
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: GPL-3.0-only
 # Author: Damian Andres Ulanowicz
 # and the host tooling in tools/hyperprobe_tools).
 #

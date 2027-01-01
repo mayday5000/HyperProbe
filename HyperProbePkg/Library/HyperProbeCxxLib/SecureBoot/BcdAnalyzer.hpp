@@ -9,7 +9,7 @@
  *   - HBIN block (0x1000..0x1FFF): "hbin", root nk -> Objects -> {default}
  *     -> Elements -> {16000048, 16000049, 16000009} -> vk "Element" (REG_BINARY).
  *
- * SPDX-License-Identifier: MIT
+ * SPDX-License-Identifier: GPL-3.0-only
  */
 #pragma once
 #include "BcdParse.hpp"

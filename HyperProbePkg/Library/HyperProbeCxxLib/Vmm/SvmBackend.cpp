@@ -6,7 +6,7 @@
  *          entry, and NRIPS-less x86-64 instruction-length RIP advancement.
  *
  * Module:  HyperProbeCxxLib/Vmm
- * SPDX-License-Identifier: MIT
+ * SPDX-License-Identifier: GPL-3.0-only
  * Author:  Damian Andres Ulanowicz
  */
 #include "SvmBackend.hpp"

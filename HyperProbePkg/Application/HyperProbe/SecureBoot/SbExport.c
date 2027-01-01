@@ -7,7 +7,7 @@
  * db, and dbx. Authenticated updates still go through SetVariable; this
  * function only reads and stores.
  *
- * SPDX-License-Identifier: MIT
+ * SPDX-License-Identifier: GPL-3.0-only
  */
 #include <HyperProbe/HyperProbe.h>
 

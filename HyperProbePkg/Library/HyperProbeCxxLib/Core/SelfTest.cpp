@@ -7,7 +7,7 @@
  * Module:  HyperProbeCxxLib/Core
  * Context: UEFI app, boot services available.
  *
- * SPDX-License-Identifier: MIT
+ * SPDX-License-Identifier: GPL-3.0-only
  * Author:  Damian Andres Ulanowicz
  */
 #include "../Parsers/PeImage.hpp"

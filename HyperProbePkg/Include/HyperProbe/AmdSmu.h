@@ -17,7 +17,7 @@
     * any write-type message is behind the UI's dry-run/apply modal and the
       [platform].smu_writes = true config switch (off by default).
 
-  SPDX-License-Identifier: MIT
+  SPDX-License-Identifier: GPL-3.0-only
   Author: Damian Andres Ulanowicz
 **/
 #ifndef HP_AMD_SMU_H_

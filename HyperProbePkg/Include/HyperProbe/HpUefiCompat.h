@@ -7,7 +7,7 @@
   real EDK2 headers (see HpBase.h). Written from the UEFI specification; no
   code copied from EDK2 or gnu-efi.
 
-  SPDX-License-Identifier: MIT
+  SPDX-License-Identifier: GPL-3.0-only
   Author: Damian Andres Ulanowicz
 **/
 #ifndef HP_UEFI_COMPAT_H_

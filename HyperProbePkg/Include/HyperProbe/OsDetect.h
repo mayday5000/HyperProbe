@@ -10,7 +10,7 @@
     3. Structure layout: Linux BTF (.BTF section in memory, /sys/kernel/btf/vmlinux
        content) or Windows PDB, falling back to versioned profile JSON.
 
-  SPDX-License-Identifier: MIT
+  SPDX-License-Identifier: GPL-3.0-only
   Author: Damian Andres Ulanowicz
 **/
 #ifndef HP_OSDETECT_H_

@@ -12,7 +12,7 @@
  *   FEATURE_CONTROL, VMX MSRs trapped) -> CR0/CR4 masks + shadows (hide
  *   CR4.VMXE) -> EPT identity map (MTRR types) + VPID -> VMLAUNCH in place.
  *
- * SPDX-License-Identifier: MIT
+ * SPDX-License-Identifier: GPL-3.0-only
  * Author:  Damian Andres Ulanowicz
  */
 #pragma once

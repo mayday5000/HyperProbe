@@ -7,7 +7,7 @@
   hardware facts; PM-table message IDs are filled only where verified.
   A zero means that mailbox or command is not used for that codename.
 
-  SPDX-License-Identifier: MIT
+  SPDX-License-Identifier: GPL-3.0-only
 **/
 #include <HyperProbe/AmdSmu.h>
 #include <HyperProbe/Platform.h>

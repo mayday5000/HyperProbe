@@ -11,7 +11,7 @@
  *            - Balanced DEC 2026 framing on gHpUiBackendSerial (Init/Frame/Leave)
  *            - Non-clipped Disasm (F4) Row 2 header at 100 columns
  *
- * SPDX-License-Identifier: MIT
+ * SPDX-License-Identifier: GPL-3.0-only
  * Author: Damian Andres Ulanowicz
  */
 #define DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN

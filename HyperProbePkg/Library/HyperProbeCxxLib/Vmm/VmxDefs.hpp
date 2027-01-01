@@ -9,7 +9,7 @@
  *          App. A "VMX Capability Reporting Facility". Written from the SDM.
  *          Phase 2 may switch to wbenny/ia32-doc generated headers (MIT).
  *
- * SPDX-License-Identifier: MIT
+ * SPDX-License-Identifier: GPL-3.0-only
  * Author:  Damian Andres Ulanowicz
  */
 #pragma once

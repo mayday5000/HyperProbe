@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: GPL-3.0-only
 # Author: Damian Andres Ulanowicz
 """GPT disk image around a FAT ESP (UEFI 2.10 ch. 5). Stdlib only."""
 

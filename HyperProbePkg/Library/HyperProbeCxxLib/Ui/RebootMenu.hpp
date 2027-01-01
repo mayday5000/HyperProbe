@@ -8,7 +8,7 @@
  * ExitBootServices. Neither one swaps the BIOS file; that still needs a
  * host relaunch.
  *
- * SPDX-License-Identifier: MIT
+ * SPDX-License-Identifier: GPL-3.0-only
  */
 #pragma once
 #include <kstd/kstd.hpp>

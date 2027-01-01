@@ -6,7 +6,7 @@
  * slide from a known symbol, and walk the task_struct list through
  * tasks.next. A cycle stops the walk.
  *
- * SPDX-License-Identifier: MIT
+ * SPDX-License-Identifier: GPL-3.0-only
  */
 #pragma once
 #include <kstd/kstd.hpp>

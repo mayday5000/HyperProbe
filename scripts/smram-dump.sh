@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: GPL-3.0-only
 # Author: Damian Andres Ulanowicz
 #
 # smram-dump.sh - Ring -2 workflow under QEMU (docs/SMM.md). Start QEMU first:

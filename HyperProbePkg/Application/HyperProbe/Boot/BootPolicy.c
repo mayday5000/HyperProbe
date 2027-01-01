@@ -12,7 +12,7 @@
   Secure Boot on + unsigned EFI target. Secure Boot verification failures
   at LoadImage time come back to HyperProbeMain, which re-enters the UI.
 
-  SPDX-License-Identifier: MIT
+  SPDX-License-Identifier: GPL-3.0-only
   Author: Damian Andres Ulanowicz
 **/
 #include <HyperProbe/Parsers.h>

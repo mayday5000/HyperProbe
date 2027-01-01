@@ -2,7 +2,7 @@
 #  HyperProbe.efi - Type-1 UEFI-launched debugging hypervisor (VT-x/EPT &
 #  AMD-V/NPT, SMP, 4 KiB SLAT cloaking, VTL 0/1 & Windows Session tracking,
 #  L0 Nested Hyper-V, Secure Boot audit, memory viewer, zensmu TUI).
-#  SPDX-License-Identifier: MIT
+#  SPDX-License-Identifier: GPL-3.0-only
 #  Author: Damian Andres Ulanowicz
 ##
 [Defines]

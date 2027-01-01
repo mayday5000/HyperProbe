@@ -11,7 +11,7 @@
  *     HyperProbePkg/Library/HyperProbeCxxLib/Parsers/PeImage.cpp \
  *     -o _out/fuzz_parsers
  *
- * SPDX-License-Identifier: MIT
+ * SPDX-License-Identifier: GPL-3.0-only
  */
 #include "Debug/GdbStub.hpp"
 #include "Parsers/PeImage.hpp"

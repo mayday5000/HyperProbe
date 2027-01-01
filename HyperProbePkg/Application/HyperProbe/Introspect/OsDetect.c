@@ -1,6 +1,6 @@
 /** @file
   OsDetect.c - Guest OS family / version / boot-stage detection.
-  SPDX-License-Identifier: MIT
+  SPDX-License-Identifier: GPL-3.0-only
   Author: Damian Andres Ulanowicz
 **/
 #include <HyperProbe/OsDetect.h>

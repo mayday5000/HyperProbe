@@ -7,7 +7,7 @@
  *          Linux boot protocol (Documentation/arch/x86/boot.rst) for "HdrS".
  * Context: any; host-testable (tests/host/test_parsers.cpp).
  *
- * SPDX-License-Identifier: MIT
+ * SPDX-License-Identifier: GPL-3.0-only
  * Author:  Damian Andres Ulanowicz
  */
 #pragma once

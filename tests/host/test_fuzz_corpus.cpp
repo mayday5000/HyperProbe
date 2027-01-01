@@ -5,7 +5,7 @@
  *          BcdAnalyzer, DbAnalyzer (ESL/auth), decode_x64_instr_len,
  *          decode_gdt_segment, GDB RSP codec, and UiFacade text/hex inputs.
  *
- * SPDX-License-Identifier: MIT
+ * SPDX-License-Identifier: GPL-3.0-only
  */
 #define DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN
 #define DOCTEST_CONFIG_NO_EXCEPTIONS_BUT_WITH_ALL_ASSERTS

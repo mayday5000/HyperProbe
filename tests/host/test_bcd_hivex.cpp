@@ -5,7 +5,7 @@
  * hivex reads and writes real registry hives. The firmware records the
  * BCD file as bytes; the host uses hivex to parse and modify it.
  *
- * SPDX-License-Identifier: MIT
+ * SPDX-License-Identifier: GPL-3.0-only
  */
 #define DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN
 #include "third_party/doctest.h"

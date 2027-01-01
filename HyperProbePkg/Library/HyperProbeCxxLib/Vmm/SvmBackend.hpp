@@ -16,7 +16,7 @@
  *  - INIT intercepted (redirect as #SX); SIPI cannot be intercepted on AMD,
  *    so ICR writes are trapped (x2APIC MSR 0x830, xAPIC page via NPT).
  *
- * SPDX-License-Identifier: MIT
+ * SPDX-License-Identifier: GPL-3.0-only
  * Author:  Damian Andres Ulanowicz
  */
 #pragma once

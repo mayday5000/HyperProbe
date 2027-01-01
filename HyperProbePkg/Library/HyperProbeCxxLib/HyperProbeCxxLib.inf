@@ -7,7 +7,7 @@
 #  sources: EDK2 compiles .cpp with the same CC_FLAGS as .c, and C++-only
 #  options (-fno-rtti, -std=c++23) are errors for C under -Werror.
 #
-#  SPDX-License-Identifier: MIT
+#  SPDX-License-Identifier: GPL-3.0-only
 #  Author: Damian Andres Ulanowicz
 ##
 [Defines]

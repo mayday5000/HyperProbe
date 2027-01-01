@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: GPL-3.0-only
 # Author: Damian Andres Ulanowicz
 """VMware Workstation/Player .vmx generator for HyperProbe (nested VT-x/AMD-V).
 
